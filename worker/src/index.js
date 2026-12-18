@@ -62,6 +62,15 @@ export default {async fetch(request,env){
 
  if(path==='/api/dramas')return json({demo:true,items:drama.map(({episodes,...x})=>({...x,episodeCount:episodes.length}))});
  if(path==='/api/search'){const q=(url.searchParams.get('q')||'').trim().toLocaleLowerCase();return json({demo:true,items:drama.filter(x=>(x.title+' '+x.description+' '+x.genre).toLocaleLowerCase().includes(q)).map(({episodes,...x})=>({...x,episodeCount:episodes.length}))});}
+ if(catalogEnabled(env)&&path.startsWith('/api/dramas/')){
+  const detailMatch=path.match(/^\/api\/dramas\/([a-zA-Z0-9_-]{1,150})$/);
+  if(!detailMatch)return json({error:'Playback unavailable until authorized source is configured'},404);
+  try{
+   const detail=await catalogFetch(env,'/dramas/'+encodeURIComponent(detailMatch[1]));
+   if(!detail||typeof detail.id!=='string'||typeof detail.title!=='string'||!Array.isArray(detail.episodes))throw new Error('Invalid drama detail response');
+   return json({demo:false,id:detail.id,title:detail.title,description:typeof detail.description==='string'?detail.description:'',genre:typeof detail.genre==='string'?detail.genre:'',episodes:detail.episodes.slice(0,500).filter(e=>Number.isInteger(e.number)&&e.number>0).map(e=>({number:e.number}))});
+  }catch(error){return json({error:'Catalog detail unavailable',detail:String(error.message).slice(0,160)},502);}
+ }
  const match=path.match(/^\/api\/dramas\/([a-z0-9-]+)(?:\/episodes\/(\d+))?$/);if(match){const item=drama.find(x=>x.id===match[1]);if(!item)return json({error:'Not found'},404);if(match[2]){const n=Number(match[2]);if(!item.episodes.some(e=>e.number===n))return json({error:'Episode not found'},404);return json({demo:true,id:item.id,episode:n,playbackUrl:SAMPLE_VIDEO,source:'public-sample-video'});}return json({...item,demo:true});}
  return json({error:'Not found',available:['/health','/api/dramas','/api/search?q=','/api/dramas/demo-city','/api/dramas/demo-city/episodes/1']},404);
 }};
