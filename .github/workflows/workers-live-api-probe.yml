@@ -1,12 +1,8 @@
 name: Workers Live API - One-shot Feasibility
 
+# Manual only: upstream live checks must not fire on every code commit.
 on:
   workflow_dispatch:
-  push:
-    branches: [experiment/gpl-signer-worker]
-    paths:
-      - '.github/workflows/workers-live-api-probe.yml'
-      - 'worker/experimental/src/real-api-one-shot.js'
 
 permissions:
   contents: read
