@@ -1,3 +1,4 @@
+import {publicLinkList,publicLinkDetail} from './public-link-catalog.js';
 // Contract-level catalog routes using synthetic fixtures only.
 // This is not a Hongguo content feed and makes no outbound requests.
 // Designed to match the existing GitHub Pages frontend API contract.
@@ -16,6 +17,14 @@ export function routeCatalog(request){
  const path=url.pathname;
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
  if(request.method!=='GET')return json({error:'Method not allowed'},405);
+ if(path==='/api/public/source')return json({mode:'curated-public-links',live:false,paidApi:false,videoPlayback:false,lastReviewed:'2026-12-18'});
+ if(path==='/api/public/dramas')return json(publicLinkList());
+ if(path==='/api/public/search')return json(publicLinkList(url.searchParams.get('q')||''));
+ const publicDetail=path.match(/^\/api\/public\/dramas\/([0-9]{1,30})$/);
+ if(publicDetail){
+  const item=publicLinkDetail(publicDetail[1]);
+  return item?json(item):json({error:'Not found'},404);
+ }
  if(path==='/api/source')return json({mode:'offline-fixture',catalogConfigured:false,realHongguo:false,playbackAvailable:false});
  if(path==='/api/dramas')return json(list());
  if(path==='/api/search'){
