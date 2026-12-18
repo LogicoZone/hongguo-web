@@ -43,7 +43,22 @@ export default {
     const items=kind==='details'?parsed.episodes:parsed.items;
     requestDiagnostics.push({kind,transportCalls:called,parsedItems:items.length,signaturesPresent:!!signed.headers['x-argus'],privateNetworkCalls:0});
    }
-   return Response.json({offline:true,passed:requestDiagnostics.every(x=>x.transportCalls===1&&x.parsedItems>0&&x.signaturesPresent),requests:requestDiagnostics,upstreamRequests:0});
+   const negativeCases=[
+    ['error-status',new Response('failed',{status:429,headers:{'content-type':'application/json'}})],
+    ['non-json',new Response('not json',{status:200,headers:{'content-type':'text/html'}})],
+    ['oversize',new Response('x'.repeat(250001),{status:200,headers:{'content-type':'application/json'}})],
+    ['upstream-error',new Response(JSON.stringify({code:110001}),{status:200,headers:{'content-type':'application/json'}})]
+   ];
+   const rejects=[];
+   for(const [name,replay] of negativeCases){
+    let rejected=false;
+    try{await requestJSON(signRequest(signer,fixtures[0][1]),async()=>replay);}
+    catch{rejected=true;}
+    rejects.push({case:name,rejected});
+   }
+   return Response.json({offline:true,
+    passed:requestDiagnostics.every(x=>x.transportCalls===1&&x.parsedItems>0&&x.signaturesPresent)&&rejects.every(x=>x.rejected),
+    requests:requestDiagnostics,rejections:rejects,upstreamRequests:0});
   }
   if(pathname==='/html-parser-check'){
    const html='<html><body><a href="/detail?series_id=7717682679008742424"><span>公路求生榜一第四季</span></a><a href="/detail?series_id=7717656028162051134">觉醒伪神</a><a href="https://untrusted.invalid/detail?series_id=7717682679008742424">External</a></body></html>';
