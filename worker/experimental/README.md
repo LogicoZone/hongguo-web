@@ -76,3 +76,17 @@ New paths:
 The live endpoints **return HTTP 503 by default** and are **not deployed to production**. This is deliberate: source robots access proves technical reachability, not permission to republish or automate the material. Before enabling, confirm website terms and required attribution, then set `ENABLE_PUBLIC_HTML_CATALOG=true` for a separate experimental deployment; do not add it to production until permission and quota checks are complete.
 
 No access to the private Hongguo API, no video playback, no additional server, no paid API.
+
+## API-first provider contract (not deployed)
+
+An independent `/api/json/` namespace now lets us verify the frontend-facing contract using **structured JSON** processed by the actual Workers port of the upstream Node.js response parsers. It never scrapes HTML.
+
+- `GET /api/json/source`: provider status; always reports no authorized live access.
+- `GET /api/json/dramas`: ranking metadata.
+- `GET /api/json/search?q=...`: text search.
+- `GET /api/json/dramas/:id`: detail and episode numbers.
+- `GET /api/json/dramas/:id/episodes/:number`: returns 404 because no authorized video source is configured.
+
+Default provider is `disabled` (HTTP 503). Local **fixture-only** mode can be enabled with `wrangler dev ... --var HG_JSON_PROVIDER:fixture`, which runs JSON through the production-style parsing adapters but never calls an upstream site. The GitHub Actions offline compatibility workflow asserts both modes, including the UI contract. The experimental Worker remains undeployed. The separate `app-api-client.js` request construction and signature checks remain offline with a mock transport.
+
+**Authorization gate:** The upstream Node.js project is a third-party reverse-engineered client, **not** a free public developer API. Passing the fixture and signature checks does not confer rights to use its upstream service, nor does it demonstrate working live connectivity. Do not wire the client to public routes, expose device credentials, or relay copyrighted video without the data provider's applicable authorization and rights.
