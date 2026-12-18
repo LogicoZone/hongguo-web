@@ -138,3 +138,9 @@ jobs:
 
 
 
+
+          curl --silent --show-error --fail http://127.0.0.1:8799/html-parser-check -o .upstream/html-parser-check.json
+          curl --silent --show-error --fail http://127.0.0.1:8799/api/live/source -o .upstream/live-source.json
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8799/api/live/dramas)
+          test "$status" = "503"
+          node -e "const fs=require('fs');const r=n=>JSON.parse(fs.readFileSync('.upstream/'+n+'.json'));if(!r('html-parser-check').passed||r('html-parser-check').items.length!==2||r('live-source').enabled!==false)process.exit(1);console.log('Public HTML parser: PASS; live source disabled by default; no upstream I/O')"
