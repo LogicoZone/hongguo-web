@@ -17,3 +17,16 @@ npx wrangler dev experimental/src/index.js --local --compatibility-flags nodejs_
 Then request `http://localhost:8798/offline-check`. Do **not** deploy this experimental Worker publicly.
 
 Next technical gates: check test results against Node, investigate the nondeterministic fields with controlled fixtures, then confirm upstream authorization separately before any live connection.
+
+## Offline signed-request construction
+
+The new `src/request-builder.js` prepares **synthetic** GET and POST requests. It validates:
+- Stable URL query encoding and request method.
+- All six upstream signing headers are present.
+- JSON POST `x-ss-stub` matches MD5 of the **exact body bytes**.
+- No signature values or secret data leave the Worker response.
+- No outbound requests are made.
+
+`GET /request-check` executes this offline diagnostic in the local experimental Worker. The GitHub Actions workflow checks `requestConstructionPassed: true`.
+
+**Not yet proven:** signature validity to a real Hongguo API, platform authorization, or drama metadata retrieval. The test target is intentionally `example.invalid`; the production Worker remains unchanged.
