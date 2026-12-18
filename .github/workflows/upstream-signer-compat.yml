@@ -34,7 +34,6 @@ jobs:
       - name: Validate actual Workers runtime signer parity (offline)
         run: |
           cat > .upstream/worker-runtime.js <<'EOF'
-          import signer from './thl-sign.cjs';
           import { createHash } from 'node:crypto';
           import { Buffer } from 'node:buffer';
           const epoch = 1760000000;
@@ -47,6 +46,7 @@ jobs:
           export default {
             async fetch(request) {
               if (new URL(request.url).pathname !== '/offline-test') return new Response('Not found',{status:404});
+              const {default:signer} = await import('./thl-sign.cjs');
               const cases = [
                 {name:'GET',body:null},
                 {name:'POST',body:Buffer.from('{"offline":true}')}
