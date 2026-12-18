@@ -5,12 +5,61 @@ const drama=[
  {id:'demo-adventure',title:'冒險日記（示範）',description:'可在手機 Safari 測試響應式介面。',genre:'冒險',episodes:[{number:1}]}
 ];
 const SAMPLE_VIDEO='https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4';
+
+/**
+ * Optional, licensed metadata adapter.
+ * Set CATALOG_API_BASE_URL to an API you are authorized to use.
+ * Expected upstream response: { items: [{ id, title, description?, genre?, coverUrl?, episodeCount? }] }.
+ * Configure an optional CATALOG_API_TOKEN as a Worker secret.
+ * Never forward playback URLs, access keys, or user credentials to the browser.
+ */
+const catalogEnabled=env=>Boolean(env?.CATALOG_API_BASE_URL);
+function catalogOrigin(env){
+ const raw=env.CATALOG_API_BASE_URL;
+ const base=new URL(raw);
+ if(base.protocol!=='https:'||base.username||base.password||base.search||base.hash)throw new Error('CATALOG_API_BASE_URL must be an HTTPS base URL without credentials or query');
+ return base;
+}
+async function catalogFetch(env,path,query={}){
+ const endpoint=catalogOrigin(env);
+ const prefix=endpoint.pathname.replace(/\/$/,'');
+ endpoint.pathname=prefix+path;
+ for(const [k,v]of Object.entries(query))if(v!==undefined)endpoint.searchParams.set(k,String(v));
+ const opts={headers:{Accept:'application/json'}};
+ if(env.CATALOG_API_TOKEN)opts.headers.Authorization='Bearer '+env.CATALOG_API_TOKEN;
+ const response=await fetch(endpoint.toString(),opts);
+ if(!response.ok)throw new Error('Catalog API returned HTTP '+response.status);
+ const body=await response.json();
+ return body;
+}
+function normalizeList(body){
+ if(!body||!Array.isArray(body.items))throw new Error('Catalog API response must include an items array');
+ return {demo:false,items:body.items.slice(0,100).filter(x=>x&&typeof x.id==='string'&&typeof x.title==='string').map(x=>({
+  id:x.id.slice(0,150),title:x.title.slice(0,250),
+  description:typeof x.description==='string'?x.description.slice(0,1500):'',
+  genre:typeof x.genre==='string'?x.genre.slice(0,100):'',
+  coverUrl:typeof x.coverUrl==='string'&&x.coverUrl.startsWith('https://')?x.coverUrl:undefined,
+  episodeCount:Number.isInteger(x.episodeCount)&&x.episodeCount>=0?x.episodeCount:undefined
+ }))};
+}
+
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{...headers,'Content-Type':'application/json; charset=utf-8'}});
-export default {async fetch(request){
+export default {async fetch(request,env){
  const url=new URL(request.url),path=url.pathname;
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
  if(request.method!=='GET')return json({error:'Method not allowed'},405);
- if(path==='/health'||path==='/api/health')return json({ok:true,runtime:'cloudflare-workers',mode:'demo',timestamp:new Date().toISOString()});
+ if(path==='/health'||path==='/api/health')return json({ok:true,runtime:'cloudflare-workers',mode:catalogEnabled(env)?'catalog-configured':'demo',timestamp:new Date().toISOString()});
+ if(path==='/api/source')return json({mode:catalogEnabled(env)?'catalog-configured':'demo',catalogConfigured:catalogEnabled(env),note:'Only use APIs for which you have permission. Demo playback is not Hongguo content.'});
+ if(catalogEnabled(env)&&(path==='/api/dramas'||path==='/api/search')){
+  try{
+   if(path==='/api/search'){
+    const q=(url.searchParams.get('q')||'').trim().slice(0,80);
+    return json(normalizeList(await catalogFetch(env,'/search',{q})));
+   }
+   return json(normalizeList(await catalogFetch(env,'/dramas')));
+  }catch(error){return json({error:'Catalog unavailable',detail:String(error.message).slice(0,160),mode:'catalog-configured'},502);}
+ }
+
  if(path==='/api/dramas')return json({demo:true,items:drama.map(({episodes,...x})=>({...x,episodeCount:episodes.length}))});
  if(path==='/api/search'){const q=(url.searchParams.get('q')||'').trim().toLocaleLowerCase();return json({demo:true,items:drama.filter(x=>(x.title+' '+x.description+' '+x.genre).toLocaleLowerCase().includes(q)).map(({episodes,...x})=>({...x,episodeCount:episodes.length}))});}
  const match=path.match(/^\/api\/dramas\/([a-z0-9-]+)(?:\/episodes\/(\d+))?$/);if(match){const item=drama.find(x=>x.id===match[1]);if(!item)return json({error:'Not found'},404);if(match[2]){const n=Number(match[2]);if(!item.episodes.some(e=>e.number===n))return json({error:'Episode not found'},404);return json({demo:true,id:item.id,episode:n,playbackUrl:SAMPLE_VIDEO,source:'public-sample-video'});}return json({...item,demo:true});}
