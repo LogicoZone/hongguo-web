@@ -1,3 +1,4 @@
+import {normalizeList,normalizeDetail,offlineMetadataFixtures} from './metadata-adapter.js';
 import {prepareSignedOfflineRequest,summarizePreparedRequest} from './request-builder.js';
 // Isolated offline signing compatibility Worker. NEVER calls Hongguo or signs arbitrary user input.
 // Not wired into the production Worker.
@@ -10,7 +11,15 @@ const TIMESTAMP=1760000000;
 export default {
  async fetch(request){
   const pathname=new URL(request.url).pathname;
-  if(!['/offline-check','/request-check'].includes(pathname))return Response.json({error:'Not found'},{status:404});
+  if(!['/offline-check','/request-check','/metadata-check'].includes(pathname))return Response.json({error:'Not found'},{status:404});
+  if(pathname==='/metadata-check'){
+   const search=normalizeList(offlineMetadataFixtures.search);
+   const rank=normalizeList(offlineMetadataFixtures.rank);
+   const d=offlineMetadataFixtures.details;
+   const detail=normalizeDetail(d.seriesId,d.metadata,d.episodes);
+   const passed=search.items.length===2&&rank.items.length===1&&detail.episodes.length===2&&[...search.items,...rank.items,detail].every(x=>x.playbackAvailable===false);
+   return Response.json({offline:true,upstreamRequests:0,metadataNormalized:passed,search,rank,detail},{headers:{'Cache-Control':'no-store'}});
+  }
   // Import inside handler: upstream bundle calls crypto/randomness during initialization.
   const {default:signer}=await import('../vendor/thl-sign.cjs');
   if(pathname==='/request-check'){
