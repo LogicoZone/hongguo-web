@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Go WASM JSON 本機測試</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header><div class="brand">Go WASM · JSON Fixture</div></header>
+  <main>
+    <section class="hero">
+      <h1>短劇資料介面測試</h1>
+      <p>僅供本機開發測試：使用合成資料，不連接紅果 API，不提供影片播放。請先啟動本機 Worker（127.0.0.1:8794），再透過本機 HTTP 伺服器開啟此頁。</p>
+      <form id="fixture-form">
+        <input id="fixture-query" aria-label="搜尋測試資料" value="offline-ci" required maxlength="80">
+        <button id="fixture-submit" type="submit">搜尋測試資料</button>
+      </form>
+      <p id="fixture-status" role="status" aria-live="polite">尚未搜尋</p>
+    </section>
+    <section><h2>合成搜尋結果</h2><div class="grid" id="fixture-results"></div></section>
+  </main>
+  <script type="module">
+    import {createFixtureClient} from './js/go-fixture-client.js';
+    const client = createFixtureClient();
+    const form = document.querySelector('#fixture-form');
+    const status = document.querySelector('#fixture-status');
+    const results = document.querySelector('#fixture-results');
+    const submit = document.querySelector('#fixture-submit');
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      submit.disabled = true;
+      results.replaceChildren();
+      status.textContent = '讀取本機測試資料…';
+      try {
+        await client.source();
+        const items = await client.search(document.querySelector('#fixture-query').value);
+        for (const item of items) {
+          const card = document.createElement('article');
+          card.className = 'card';
+          const title = document.createElement('strong');
+          title.textContent = item.title;
+          const description = document.createElement('p');
+          description.textContent = item.description;
+          const episodes = document.createElement('p');
+          episodes.textContent = '集數：' + item.episodeCount + '（不提供播放）';
+          card.append(title, description, episodes);
+          results.append(card);
+        }
+        status.textContent = '合成資料 · ' + items.length + ' 筆 · 無上游連線';
+      } catch (error) {
+        status.textContent = '本機測試失敗：' + error.message;
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

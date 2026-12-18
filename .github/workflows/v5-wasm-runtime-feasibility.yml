@@ -10,6 +10,9 @@ on:
       - 'scripts/check-go-wasm-runtime.mjs'
       - 'worker/experimental/src/wasm-sdk-start-check.js'
       - 'worker/experimental/src/go-wasm-fixture-api.js'
+      - 'frontend/go-fixture.html'
+      - 'frontend/js/go-fixture-client.js'
+      - 'scripts/check-go-fixture-frontend.mjs'
 
 permissions:
   contents: read
@@ -150,3 +153,4 @@ jobs:
           fi
           curl --silent --show-error --fail http://127.0.0.1:8794/api/go/source -o .upstream/go-wasm-facade-source.json
           node -e "const r=require('./.upstream/go-wasm-facade-result.json'),s=require('./.upstream/go-wasm-facade-source.json');if(!r.offlineFixture||r.live!==false||r.upstreamRequests!==0||r.items.length!==1||r.items[0].title!=='Fixture Lantern Court'||r.items[0].playbackAvailable!==false||s.mode!=='go-wasm-fixture')process.exit(1);console.log('GO_WASM_HTTP_JSON_FACADE=PASS')"
+          node --experimental-default-type=module scripts/check-go-fixture-frontend.mjs
