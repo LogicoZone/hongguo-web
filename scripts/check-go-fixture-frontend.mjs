@@ -25,10 +25,17 @@ for (const q of ['offline-ci', '測試 & lantern']) {
   assert.deepEqual(Object.keys(items[0]).sort(),
     ['description','episodeCount','id','playbackAvailable','title'].sort());
 }
-assert.equal(requests, 3);
+const detail=await client.detail('7100000000000101');
+assert.equal(detail.title,'Fixture Lantern Court');
+assert.equal(detail.playbackAvailable,false);
+assert.deepEqual(detail.episodes.map(e=>e.number),[1,2]);
+assert.deepEqual(detail.episodes.map(e=>e.title),['Episode One','Episode Two']);
+assert.equal(requests,4);
+await assert.rejects(client.detail('bad-id'),/Invalid fixture series ID/);
+
 await assert.rejects(client.search('  '), /Search query/);
 await assert.rejects(client.search('x'.repeat(81)), /Search query/);
-assert.equal(requests, 3);
+assert.equal(requests, 4);
 assert.throws(() => createFixtureClient('https://example.invalid'), /local fixture/);
 const mock = data => createFixtureClient(undefined, async () => Response.json(data));
 await assert.rejects(mock({live:true,upstreamRequests:0}).source(), /offline fixture/);
@@ -38,6 +45,8 @@ await assert.rejects(mock({live:false,upstreamRequests:0,offlineFixture:true,
 const base = 'http://127.0.0.1:8794';
 for (const [path, method, status] of [
   ['/api/go/search','GET',400], ['/api/go/unknown','GET',404],
+  ['/api/go/dramas/9999999999999999','GET',404],
+  ['/api/go/dramas/7100000000000101/episodes/1','GET',404],
   ['/api/go/search?q=x','POST',405], ['/api/go/search','OPTIONS',204]
 ]) {
   const result = await fetch(base+path,{method,headers:{Origin:'http://127.0.0.1:8000'}});
