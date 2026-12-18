@@ -40,8 +40,10 @@ jobs:
           const device = {device_id:'1234567890123456'};
           const url = 'https://example.invalid/test?device_id=1234567890123456&aid=8662';
           const names = ['x-gorgon','x-khronos','x-ladon','x-argus','x-helios','x-medusa'];
-          function digest(signature){
-            return createHash('sha256').update(JSON.stringify(names.map(x=>signature[x]))).digest('hex');
+          function digestMap(signature){
+            return Object.fromEntries(names.map(name=>[
+              name,createHash('sha256').update(String(signature[name]??'')).digest('hex')
+            ]));
           }
           export default {
             async fetch(request) {
@@ -55,7 +57,10 @@ jobs:
                 runtime:'workerd',offline:true,
                 results:cases.map(sample=>({
                   name:sample.name,
-                  digest:digest(signer.sign(url,sample.body,epoch,device))
+                  calls:[
+                    digestMap(signer.sign(url,sample.body,epoch,device)),
+                    digestMap(signer.sign(url,sample.body,epoch,device))
+                  ]
                 }))
               });
             }
