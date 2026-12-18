@@ -1,3 +1,4 @@
+import {buildSearch,buildRank,buildDetails,signRequest,requestJSON,parseResponse} from './app-api-client.js';
 import {routePublicHtmlCatalog,parsePublicRanking} from './live-html-catalog.js';
 import {routeCatalog} from './catalog-router.js';
 import {normalizeList,normalizeDetail,offlineMetadataFixtures} from './metadata-adapter.js';
@@ -17,7 +18,33 @@ export default {
   const catalog=routeCatalog(request);
   if(catalog)return catalog;
   const pathname=new URL(request.url).pathname;
-  if(!['/offline-check','/request-check','/metadata-check','/html-parser-check'].includes(pathname))return Response.json({error:'Not found'},{status:404});
+  if(!['/offline-check','/request-check','/metadata-check','/html-parser-check','/api-client-check'].includes(pathname))return Response.json({error:'Not found'},{status:404});
+  if(pathname==='/api-client-check'){
+   const {default:signer}=await import('../vendor/thl-sign.cjs');
+   const deviceId='1234567890123456',now=1760000000123;
+   const fixtures=[
+    ['search',buildSearch('測試',deviceId,now)],
+    ['rank',buildRank('new',deviceId,now,'00000000-0000-4000-8000-000000000001')],
+    ['details',buildDetails('111111111',deviceId,now)]
+   ];
+   const requestDiagnostics=[];
+   for(const [kind,unsigned] of fixtures){
+    const signed=signRequest(signer,unsigned);
+    const fakeResponse={search:{code:0,search_tabs:[{has_more:false,data:[{book_id:'111111111',video_detail:{series_title:'測試作品',episode_cnt:2},video_data:{cover:'https://example.invalid/cover.jpg'}}]}]},
+      rank:{code:0,data:{cell_view:{has_more:false,cell_data:[{video_data:{series_id:'111111111',title:'測試作品',episode_cnt:2}}]}}},
+      details:{code:0,data:{'111111111':{video_data:{series_title:'測試作品',episode_cnt:2,video_list:[{vid_index:1},{vid_index:2}]}}}}}[kind];
+    let called=0;
+    const mockTransport=async(url,opts)=>{
+     called++;
+     if(url!==signed.url||opts.method!==signed.method||!opts.headers['x-khronos'])throw Error('Request mismatch');
+     return new Response(JSON.stringify(fakeResponse),{status:200,headers:{'content-type':'application/json'}});
+    };
+    const parsed=parseResponse(kind,await requestJSON(signed,mockTransport),'111111111');
+    const items=kind==='details'?parsed.episodes:parsed.items;
+    requestDiagnostics.push({kind,transportCalls:called,parsedItems:items.length,signaturesPresent:!!signed.headers['x-argus'],privateNetworkCalls:0});
+   }
+   return Response.json({offline:true,passed:requestDiagnostics.every(x=>x.transportCalls===1&&x.parsedItems>0&&x.signaturesPresent),requests:requestDiagnostics,upstreamRequests:0});
+  }
   if(pathname==='/html-parser-check'){
    const html='<html><body><a href="/detail?series_id=7717682679008742424"><span>公路求生榜一第四季</span></a><a href="/detail?series_id=7717656028162051134">觉醒伪神</a><a href="https://untrusted.invalid/detail?series_id=7717682679008742424">External</a></body></html>';
    const items=await parsePublicRanking(html);
