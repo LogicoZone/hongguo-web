@@ -1,12 +1,7 @@
 name: Real API Feasibility - One-shot Research
 
+# Manual only: real upstream calls must be explicitly initiated.
 on:
-  push:
-    branches:
-      - experiment/gpl-signer-worker
-    paths:
-      - '.github/workflows/real-api-feasibility.yml'
-      - 'scripts/api-feasibility/**'
   workflow_dispatch:
 
 permissions:
