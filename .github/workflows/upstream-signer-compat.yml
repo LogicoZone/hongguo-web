@@ -139,7 +139,14 @@ jobs:
 
 
 
-          curl --silent --show-error --fail http://127.0.0.1:8799/html-parser-check -o .upstream/html-parser-check.json
+          html_status=$(curl --silent --show-error --output .upstream/html-parser-check.json --write-out '%{http_code}' http://127.0.0.1:8799/html-parser-check)
+          echo "HTML parser endpoint HTTP $html_status"
+          if [ "$html_status" != "200" ]; then
+            head -c 1800 .upstream/html-parser-check.json
+            echo
+            tail -n 45 .upstream/experiment.log
+            exit 1
+          fi
           curl --silent --show-error --fail http://127.0.0.1:8799/api/live/source -o .upstream/live-source.json
           status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8799/api/live/dramas)
           test "$status" = "503"
