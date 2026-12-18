@@ -107,7 +107,7 @@ export async function routePublicHtmlCatalog(request,env,ctx){
    const items=await parsePublicRanking(html.text);
    if(!items.length)throw new Error('No drama entries recognized');
    result=json({mode:'public-html',live:true,items,fetchedAt:new Date().toISOString()});
-   const cached=new Response(result.body,{status:200,headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=21600'}});
+   const cached=new Response(result.clone().body,{status:200,headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=21600'}});
    ctx?.waitUntil(cache.put(cacheKey,cached));
   }
   const data=await result.json();
