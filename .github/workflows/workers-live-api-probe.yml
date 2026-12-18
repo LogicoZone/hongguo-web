@@ -1,0 +1,69 @@
+name: Workers Live API - One-shot Feasibility
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/gpl-signer-worker]
+    paths:
+      - '.github/workflows/workers-live-api-probe.yml'
+      - 'worker/experimental/src/real-api-one-shot.js'
+
+permissions:
+  contents: read
+
+jobs:
+  live-workers-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare one ephemeral anonymous profile with proven SDK
+        run: |
+          cd scripts/api-feasibility
+          go mod download
+          go run -mod=mod .
+      - name: One signed metadata search from local workerd
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .upstream
+          DEVICE_ID=$(python3 -c "import json;print(json.load(open('scripts/api-feasibility/anonymous.json'))['device_id_str'])")
+          if ! [[ "$DEVICE_ID" =~ ^[0-9]{10,24}$ ]]; then
+            echo 'Anonymous device profile was not initialized'
+            exit 1
+          fi
+          TOKEN=$(openssl rand -hex 20)
+          echo "::add-mask::$DEVICE_ID"
+          echo "::add-mask::$TOKEN"
+          cd worker
+          npm install --no-audit --no-fund
+          npx wrangler dev experimental/src/real-api-one-shot.js --local --ip 127.0.0.1 --port 8811 --compatibility-flags nodejs_compat --var "HG_RESEARCH_DEVICE_ID:$DEVICE_ID" --var "HG_RESEARCH_TOKEN:$TOKEN" > ../.upstream/workerd-live.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          cd ..
+          ready=0
+          for attempt in $(seq 1 45); do
+            status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8811/not-found || true)
+            if [ "$status" = "404" ]; then ready=1; break; fi
+            sleep 1
+          done
+          if [ "$ready" != "1" ]; then
+            echo 'Worker did not become ready'
+            exit 1
+          fi
+          curl --silent --show-error --fail --max-time 25 --request POST \
+            --header "X-Research-Token: $TOKEN" \
+            http://127.0.0.1:8811/internal/research-once > .upstream/live-worker-result.json
+          node -e "const x=require('./.upstream/live-worker-result.json');console.log(JSON.stringify(x,null,2));if(x.result!=='live_search_success')process.exit(1);console.log('Direct local Cloudflare Worker signed API metadata search: PASS')"
+      - name: Destroy temporary profile and output
+        if: always()
+        run: |
+          rm -f scripts/api-feasibility/anonymous.json
+          rm -f .upstream/live-worker-result.json
