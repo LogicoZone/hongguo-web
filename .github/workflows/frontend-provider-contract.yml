@@ -1,0 +1,39 @@
+name: Frontend JSON Provider Contract
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - experiment/gpl-signer-worker
+    paths:
+      - 'frontend/js/api.js'
+      - 'frontend/js/config.js'
+      - 'frontend/js/provider-path.js'
+      - '.github/workflows/frontend-provider-contract.yml'
+permissions:
+  contents: read
+jobs:
+  provider-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify default mode and JSON provider route mapping
+        run: |
+          node --experimental-default-type=module --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {providerPath} from './frontend/js/provider-path.js';
+          import {API_PROVIDER} from './frontend/js/config.js';
+          assert.equal(API_PROVIDER,'demo');
+          assert.equal(providerPath('/api/dramas'),' /api/dramas'.trim());
+          assert.equal(providerPath('/api/dramas','json'),'/api/json/dramas');
+          assert.equal(providerPath('/api/search?q=%E5%85%AC%E8%B7%AF','json'),'/api/json/search?q=%E5%85%AC%E8%B7%AF');
+          assert.equal(providerPath('/api/dramas/111111111','json'),'/api/json/dramas/111111111');
+          assert.equal(providerPath('/api/dramas/111111111/episodes/1','json'),'/api/json/dramas/111111111/episodes/1');
+          assert.equal(providerPath('/api/source','json'),'/api/json/source');
+          assert.throws(()=>providerPath('/api/admin','json'));
+          assert.throws(()=>providerPath('https://example.invalid/','json'));
+          console.log('Frontend JSON provider path contract: PASS (demo default, JSON mapping, deny unsupported paths)');
+          JS
