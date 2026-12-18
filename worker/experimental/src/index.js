@@ -1,3 +1,4 @@
+import {routeCatalog} from './catalog-router.js';
 import {normalizeList,normalizeDetail,offlineMetadataFixtures} from './metadata-adapter.js';
 import {prepareSignedOfflineRequest,summarizePreparedRequest} from './request-builder.js';
 // Isolated offline signing compatibility Worker. NEVER calls Hongguo or signs arbitrary user input.
@@ -10,6 +11,8 @@ const DEVICE={device_id:'1234567890123456'};
 const TIMESTAMP=1760000000;
 export default {
  async fetch(request){
+  const catalog=routeCatalog(request);
+  if(catalog)return catalog;
   const pathname=new URL(request.url).pathname;
   if(!['/offline-check','/request-check','/metadata-check'].includes(pathname))return Response.json({error:'Not found'},{status:404});
   if(pathname==='/metadata-check'){
