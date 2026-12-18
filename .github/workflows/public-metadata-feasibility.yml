@@ -7,6 +7,9 @@ on:
       - '.github/workflows/public-metadata-feasibility.yml'
       - 'scripts/check-public-page-access.py'
       - 'scripts/probe-public-rank-metadata.py'
+      - 'scripts/save-public-rank-html.py'
+      - 'worker/experimental/src/html-replay-test.js'
+      - 'worker/experimental/src/live-html-catalog.js'
 
 permissions:
   contents: read
@@ -24,3 +27,29 @@ jobs:
         run: python scripts/check-public-page-access.py
       - name: Probe public title links from ranking HTML (no publishing)
         run: python scripts/probe-public-rank-metadata.py
+
+      - name: Capture one bounded public HTML snapshot for local Worker replay
+        run: python scripts/save-public-rank-html.py .upstream/public-rank.html
+      - name: Replay real public HTML through Cloudflare HTMLRewriter (local only)
+        run: |
+          cd worker
+          npm install --no-audit --no-fund
+          npx wrangler dev experimental/src/html-replay-test.js --local --ip 127.0.0.1 --port 8797 --compatibility-date 2026-12-01 --compatibility-flags nodejs_compat > ../.upstream/html-replay.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          cd ..
+          ready=0
+          for attempt in $(seq 1 40); do
+            code=$(curl --silent --show-error --output .upstream/html-replay-result.json --write-out '%{http_code}' --request POST --header 'Content-Type: text/html' --data-binary @.upstream/public-rank.html http://127.0.0.1:8797/ci/html-replay || true)
+            if [ "$code" = "200" ]; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != "1" ]; then
+            head -c 3000 .upstream/html-replay-result.json || true
+            tail -n 50 .upstream/html-replay.log || true
+            exit 1
+          fi
+          node -e "const fs=require('fs');const r=JSON.parse(fs.readFileSync('.upstream/html-replay-result.json'));console.log(JSON.stringify(r,null,2));if(!r.offlineReplay||!r.valid||r.recordsFound<1||r.upstreamRequests!==0)process.exit(1);console.log('Worker HTMLRewriter real-page replay: PASS')"
