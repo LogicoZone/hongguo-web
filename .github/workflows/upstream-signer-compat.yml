@@ -7,6 +7,7 @@ on:
       - '.github/workflows/upstream-signer-compat.yml'
       - 'scripts/offline-upstream-signing-test.cjs'
       - 'scripts/compare-worker-signatures.cjs'
+      - 'worker/experimental/**'
 
 permissions:
   contents: read
@@ -97,3 +98,24 @@ jobs:
           cd worker
           npm install --no-audit --no-fund
           npx wrangler deploy ../.upstream/entry.js --name hongguo-signing-compat-offline --compatibility-date 2026-12-01 --compatibility-flags nodejs_compat --dry-run --outdir ../.upstream/out
+      - name: Verify vendored experimental Worker in workerd
+        run: |
+          cd worker
+          npx wrangler deploy experimental/src/index.js --name hongguo-signer-experiment --compatibility-flags nodejs_compat --dry-run --outdir ../.upstream/experiment-bundle
+          npx wrangler dev experimental/src/index.js --local --ip 127.0.0.1 --port 8799 --compatibility-flags nodejs_compat > ../.upstream/experiment.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          cd ..
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail --max-time 2 http://127.0.0.1:8799/offline-check -o .upstream/experiment-result.json; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != "1" ]; then
+            cat .upstream/experiment.log
+            exit 1
+          fi
+          node -e "const r=require('./.upstream/experiment-result.json');if(!r.offline||!r.allHeadersPresent||r.upstreamRequests!==0||r.fixtures.length!==2)process.exit(1);console.log('Vendored experimental Worker: PASS; all six headers present for GET and POST')"
