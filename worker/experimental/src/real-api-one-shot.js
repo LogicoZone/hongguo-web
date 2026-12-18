@@ -32,7 +32,7 @@ export default {
    let category='client_failure';
    const msg=String(err?.message||'');
    if(err?.name==='UpstreamJSONDecodeError')category='upstream_json_decode_error';
-   else if(/status 4\\d\\d/.test(msg))category='upstream_http_4xx';
+   else if(/status 4\d\d/.test(msg))category='upstream_http_4xx';
    else if(/status 5\d\d/.test(msg))category='upstream_http_5xx';
    else if(/rejected request code/.test(msg))category='upstream_application_rejected';
    else if(/did not return JSON/.test(msg))category='non_json_upstream';
