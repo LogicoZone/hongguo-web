@@ -60,7 +60,7 @@ export default {async fetch(request,env){
        if(!keyword)return json({demo:false,provider:'everyinfra',items:[]});
        return json(listResult(await everyinfra(env,'search',{keyword})));
      }
-     const match=path.match(/^\\/api\\/dramas\\/(\\d{6,24})$/);
+     const match=path.match(/^\/api\/dramas\/(\d{6,24})$/);
      if(match)return json(detailResult(await everyinfra(env,'series_detail',{url:match[1]}),match[1]));
      if(path.startsWith('/api/dramas/'))return json({error:'Playback not available for external catalog'},404);
    }catch(error){return json({error:'Metadata provider unavailable',detail:String(error.message).slice(0,120)},502);}
