@@ -21,7 +21,14 @@ function mockedClient(api){
   '/service/2/device_register/':{new_user:1,device_id_str:'7100000000000001',install_id_str:'7100000000000002'},
   '/reading/bookapi/search/tab/v':{code:0,message:'SUCCESS',search_tabs:[{tab_type:11,title:'短剧',
    has_more:false,data:[{video_data:[{series_id:'7100000000000101',title:'Fixture Lantern Court',
-    video_detail:{series_title:'Fixture Lantern Court',series_intro:'Synthetic synopsis.',episode_cnt:2}}]}]}]}
+    video_detail:{series_title:'Fixture Lantern Court',series_intro:'Synthetic synopsis.',episode_cnt:2}}]}]}]},
+  '/novel/player/video_detail/v1/':{code:0,message:'ok',data:{video_data:{
+   series_id:'7100000000000101',series_id_str:'7100000000000101',
+   series_title:'Fixture Lantern Court',series_intro:'A synthetic synopsis.',episode_cnt:2,
+   series_cover:'https://media.invalid/cover.jpg',series_status:1,
+   video_list:[{vid:'7100000000000201',vid_index:1,title:'Episode One',duration:90},
+    {vid:'7100000000000202',vid_index:2,title:'Episode Two',duration:95}]
+  }}}
  };
  let calls=0;
  const client=api.newClient({
@@ -47,12 +54,27 @@ export default {
   if(request.method!=='GET')return json({error:'Method not allowed'},405);
   if(u.pathname==='/api/go/source')return json({mode:'go-wasm-fixture',offline:true,live:false,
    upstreamRequests:0,playbackAvailable:false});
-  if(u.pathname!=='/api/go/search')return json({error:'Not found'},404);
+  const detailMatch=u.pathname.match(/^\\/api\\/go\\/dramas\\/(\\d{1,30})$/);
+  if(/^\\/api\\/go\\/dramas\\/\\d{1,30}\\/episodes\\/\\d+$/.test(u.pathname))
+   return json({error:'No licensed playback configured',playbackAvailable:false},404);
+  if(u.pathname!=='/api/go/search'&&!detailMatch)return json({error:'Not found'},404);
   const q=(u.searchParams.get('q')||'').trim().slice(0,80);
-  if(!q)return json({error:'Search query required'},400);
+  if(!detailMatch&&!q)return json({error:'Search query required'},400);
+  if(detailMatch&&detailMatch[1]!=='7100000000000101')return json({error:'Not found'},404);
   try{
    const bridge=await sdk();
    const {client,getCalls}=mockedClient(bridge);
+   if(detailMatch){
+    const series=JSON.parse(await client.call('getSeries',JSON.stringify([detailMatch[1]])));
+    const episodePage=JSON.parse(await client.call('listEpisodes',JSON.stringify([detailMatch[1],{}])));
+    const episodeItems=Array.isArray(episodePage.items)?episodePage.items:[];
+    if(series.id!==detailMatch[1]||episodeItems.length!==2)throw Error('Unexpected synthetic detail response');
+    return json({demo:true,offlineFixture:true,live:false,source:'go-wasm-fixture',
+      upstreamRequests:0,mockedTransportCalls:getCalls(),
+      id:String(series.id),title:String(series.title),description:String(series.synopsis??''),
+      genre:'',playbackAvailable:false,
+      episodes:episodeItems.map(x=>({number:Number(x.number),title:String(x.title??'')}))});
+   }
    const raw=await client.call('search',JSON.stringify([q,{pageSize:10}]));
    const result=JSON.parse(raw);
    if(!Array.isArray(result.items))throw Error('Malformed Go SDK search result');
