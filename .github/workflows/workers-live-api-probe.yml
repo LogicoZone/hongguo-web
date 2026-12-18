@@ -55,7 +55,8 @@ jobs:
             sleep 1
           done
           if [ "$ready" != "1" ]; then
-            echo 'Worker did not become ready'
+            echo 'Worker did not become ready. Local workerd diagnostics:'
+            tail -n 65 .upstream/workerd-live.log || true
             exit 1
           fi
           curl --silent --show-error --fail --max-time 25 --request POST \
