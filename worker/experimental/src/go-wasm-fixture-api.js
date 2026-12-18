@@ -54,8 +54,8 @@ export default {
   if(request.method!=='GET')return json({error:'Method not allowed'},405);
   if(u.pathname==='/api/go/source')return json({mode:'go-wasm-fixture',offline:true,live:false,
    upstreamRequests:0,playbackAvailable:false});
-  const detailMatch=u.pathname.match(/^\\/api\\/go\\/dramas\\/(\\d{1,30})$/);
-  if(/^\\/api\\/go\\/dramas\\/\\d{1,30}\\/episodes\\/\\d+$/.test(u.pathname))
+  const detailMatch=u.pathname.match(new RegExp('^/api/go/dramas/([0-9]{1,30})$'));
+  if(new RegExp('^/api/go/dramas/[0-9]{1,30}/episodes/[0-9]+$').test(u.pathname))
    return json({error:'No licensed playback configured',playbackAvailable:false},404);
   if(u.pathname!=='/api/go/search'&&!detailMatch)return json({error:'Not found'},404);
   const q=(u.searchParams.get('q')||'').trim().slice(0,80);
