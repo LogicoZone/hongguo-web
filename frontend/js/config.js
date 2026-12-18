@@ -1,2 +1,2 @@
-// Change this URL after deploying the Cloudflare Worker.
-export const API_BASE_URL = 'https://REPLACE-ME.workers.dev';
+// Cloudflare Workers API endpoint.
+export const API_BASE_URL = 'https://hongguo-web.shuchen-liu.workers.dev';
