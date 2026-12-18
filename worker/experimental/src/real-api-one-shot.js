@@ -3,7 +3,6 @@
 // A one-shot test of whether the ported signer is sufficient for an authenticated
 // metadata search with an anonymous profile created by the SDK.
 import {buildSearch,signRequest,requestJSON,parseResponse} from './app-api-client.js';
-import signer from '../vendor/thl-sign.cjs';
 export default {
  async fetch(request,env){
   const url=new URL(request.url);
@@ -16,6 +15,7 @@ export default {
   if(!env.HG_RESEARCH_DEVICE_ID)
    return Response.json({result:'missing_device_id'},{status:400});
   try{
+   const {default:signer}=await import('../vendor/thl-sign.cjs');
    const req=signRequest(signer,buildSearch('全球死考',env.HG_RESEARCH_DEVICE_ID,Date.now()));
    const payload=await requestJSON(req);
    const parsed=parseResponse('search',payload);
