@@ -121,4 +121,6 @@ jobs:
           node -e "const r=require('./.upstream/experiment-result.json');if(!r.offline||!r.allHeadersPresent||r.upstreamRequests!==0||r.fixtures.length!==2)process.exit(1);console.log('Vendored experimental Worker: PASS; all six headers present for GET and POST')"
           curl --silent --show-error --fail http://127.0.0.1:8799/request-check -o .upstream/request-check.json
           node -e "const r=require('./.upstream/request-check.json');if(!r.offline||!r.requestConstructionPassed||r.upstreamRequests!==0||r.fixtures.length!==2||!r.fixtures.every(x=>x.target==='synthetic-fixture-only'))process.exit(1);console.log('Signed request builder: PASS (GET/POST, stub, header presence, no upstream I/O)')"
+          curl --silent --show-error --fail http://127.0.0.1:8799/metadata-check -o .upstream/metadata-check.json
+          node -e "const r=require('./.upstream/metadata-check.json');if(!r.offline||!r.metadataNormalized||r.upstreamRequests!==0||r.search.items.length!==2||r.rank.items.length!==1||r.detail.episodes.length!==2)process.exit(1);console.log('Offline metadata normalization: PASS (search, rank, episode details; no upstream I/O)')"
 
