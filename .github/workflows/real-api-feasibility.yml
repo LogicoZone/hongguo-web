@@ -1,0 +1,37 @@
+name: Real API Feasibility - One-shot Research
+
+on:
+  push:
+    branches:
+      - experiment/gpl-signer-worker
+    paths:
+      - '.github/workflows/real-api-feasibility.yml'
+      - 'scripts/api-feasibility/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  one-shot-api-search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout experimental branch
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: false
+      - name: Run one real metadata search using unofficial SDK
+        working-directory: scripts/api-feasibility
+        env:
+          GOTOOLCHAIN: auto
+        run: |
+          go mod download
+          go run -mod=mod . 
+      - name: Clean ephemeral anonymous device profile
+        if: always()
+        working-directory: scripts/api-feasibility
+        run: rm -f anonymous.json
