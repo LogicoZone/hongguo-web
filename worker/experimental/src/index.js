@@ -1,3 +1,4 @@
+import {routeJsonApi} from './json-api-router.js';
 import {buildSearch,buildRank,buildDetails,signRequest,requestJSON,parseResponse} from './app-api-client.js';
 import {routePublicHtmlCatalog,parsePublicRanking} from './live-html-catalog.js';
 import {routeCatalog} from './catalog-router.js';
@@ -13,6 +14,8 @@ const DEVICE={device_id:'1234567890123456'};
 const TIMESTAMP=1760000000;
 export default {
  async fetch(request,env,ctx){
+  const jsonApi=routeJsonApi(request,env);
+  if(jsonApi)return jsonApi;
   const live=await routePublicHtmlCatalog(request,env,ctx);
   if(live)return live;
   const catalog=routeCatalog(request);
