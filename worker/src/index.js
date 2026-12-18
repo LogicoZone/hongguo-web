@@ -1,3 +1,4 @@
+import {everyinfra,listResult,detailResult} from './everyinfra.js';
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Accept','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const drama=[
  {id:'demo-city',title:'城市微光（示範）',description:'用來測試搜尋、選集、收藏及播放流程的虛構作品。',genre:'現代',episodes:[{number:1},{number:2}]},
@@ -13,6 +14,7 @@ const SAMPLE_VIDEO='https://interactive-examples.mdn.mozilla.net/media/cc0-video
  * Configure an optional CATALOG_API_TOKEN as a Worker secret.
  * Never forward playback URLs, access keys, or user credentials to the browser.
  */
+const everyinfraEnabled=env=>env?.HONGGUO_PROVIDER==='everyinfra'&&Boolean(env?.EVERYINFRA_API_KEY);
 const catalogEnabled=env=>Boolean(env?.CATALOG_API_BASE_URL);
 function catalogOrigin(env){
  const raw=env.CATALOG_API_BASE_URL;
@@ -48,8 +50,22 @@ export default {async fetch(request,env){
  const url=new URL(request.url),path=url.pathname;
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
  if(request.method!=='GET')return json({error:'Method not allowed'},405);
- if(path==='/health'||path==='/api/health')return json({ok:true,runtime:'cloudflare-workers',mode:catalogEnabled(env)?'catalog-configured':'demo',timestamp:new Date().toISOString()});
- if(path==='/api/source')return json({mode:catalogEnabled(env)?'catalog-configured':'demo',catalogConfigured:catalogEnabled(env),note:'Only use APIs for which you have permission. Demo playback is not Hongguo content.'});
+ if(path==='/health'||path==='/api/health')return json({ok:true,runtime:'cloudflare-workers',mode:everyinfraEnabled(env)?'everyinfra':catalogEnabled(env)?'catalog-configured':'demo',timestamp:new Date().toISOString()});
+ if(path==='/api/source')return json({mode:everyinfraEnabled(env)?'everyinfra':catalogEnabled(env)?'catalog-configured':'demo',catalogConfigured:catalogEnabled(env),everyinfraConfigured:everyinfraEnabled(env),note:'EveryInfra is an optional metered third-party metadata provider. No video playback is included.'});
+ if(everyinfraEnabled(env)){
+   try {
+     if(path==='/api/dramas')return json(listResult(await everyinfra(env,'toplist',{board:'hot'})));
+     if(path==='/api/search'){
+       const keyword=(url.searchParams.get('q')||'').trim().slice(0,50);
+       if(!keyword)return json({demo:false,provider:'everyinfra',items:[]});
+       return json(listResult(await everyinfra(env,'search',{keyword})));
+     }
+     const match=path.match(/^\\/api\\/dramas\\/(\\d{6,24})$/);
+     if(match)return json(detailResult(await everyinfra(env,'series_detail',{url:match[1]}),match[1]));
+     if(path.startsWith('/api/dramas/'))return json({error:'Playback not available for external catalog'},404);
+   }catch(error){return json({error:'Metadata provider unavailable',detail:String(error.message).slice(0,120)},502);}
+ }
+
  if(catalogEnabled(env)&&(path==='/api/dramas'||path==='/api/search')){
   try{
    if(path==='/api/search'){
