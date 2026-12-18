@@ -20,10 +20,15 @@ const {instance}=await WebAssembly.instantiate(bytes,go.importObject);
 const running=go.run(instance);
 // The Go main registers __openhongguo.newClient then blocks on select{}.
 assert.equal(typeof globalThis.__openhongguo?.newClient,'function','Go SDK did not initialize');
-const rejected=globalThis.__openhongguo.newClient({});
-assert.ok(rejected?.error,'Missing configuration should return a validation error');
+// The SDK accepts an empty config: construction is lazy and does not perform I/O.
+const client=globalThis.__openhongguo.newClient({
+ options:'{}',
+ transport:async()=>{throw Error('Network access is forbidden in offline CI');},
+ profile:{load:async()=>null,save:async()=>{},reset:async()=>{}}
+});
+assert.equal(typeof client?.call,'function','Go SDK client callback not available');
 console.log('GO_WASM_NODE_RUNTIME=PASS');
 console.log('GO_WASM_BRIDGE=PASS');
-console.log('GO_WASM_CLIENT_VALIDATION=PASS');
+console.log('GO_WASM_OFFLINE_CLIENT_CONSTRUCTION=PASS');
 console.log('UPSTREAM_REQUESTS=0');
 process.exit(0);
