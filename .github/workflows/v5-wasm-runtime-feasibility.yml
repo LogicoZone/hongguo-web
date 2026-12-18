@@ -9,6 +9,7 @@ on:
       - 'worker/experimental/src/wasm-runtime-check.js'
       - 'scripts/check-go-wasm-runtime.mjs'
       - 'worker/experimental/src/wasm-sdk-start-check.js'
+      - 'worker/experimental/src/go-wasm-fixture-api.js'
 
 permissions:
   contents: read
@@ -123,3 +124,29 @@ jobs:
             exit 1
           fi
           node -e "const r=require('./.upstream/wasm-sdk-start-result.json');console.log(JSON.stringify(r));if(!r.passed||r.upstreamRequests!==0||r.clientCreated!==true||r.invalidOperationRejected!==true||r.fixtureSearchPassed!==true||r.mockedTransportCalls!==2)process.exit(1);console.log('GO_WASM_WORKER_FIXTURE_SEARCH=PASS')"
+
+      - name: Exercise Go WASM SDK-backed JSON HTTP facade using synthetic metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd worker
+          npx wrangler dev experimental/src/go-wasm-fixture-api.js --local --ip 127.0.0.1 --port 8794 --compatibility-date 2026-12-01 --compatibility-flags nodejs_compat > ../.upstream/go-wasm-facade.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          cd ..
+          ready=0
+          for i in $(seq 1 35); do
+            status=$(curl --silent --max-time 3 --output .upstream/go-wasm-facade-result.json --write-out '%{http_code}' 'http://127.0.0.1:8794/api/go/search?q=offline-ci' || true)
+            if [ "$status" = "200" ]; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != "1" ]; then
+            head -c 2500 .upstream/go-wasm-facade-result.json || true
+            tail -n 70 .upstream/go-wasm-facade.log || true
+            exit 1
+          fi
+          curl --silent --show-error --fail http://127.0.0.1:8794/api/go/source -o .upstream/go-wasm-facade-source.json
+          node -e "const r=require('./.upstream/go-wasm-facade-result.json'),s=require('./.upstream/go-wasm-facade-source.json');if(!r.offlineFixture||r.live!==false||r.upstreamRequests!==0||r.items.length!==1||r.items[0].title!=='Fixture Lantern Court'||r.items[0].playbackAvailable!==false||s.mode!=='go-wasm-fixture')process.exit(1);console.log('GO_WASM_HTTP_JSON_FACADE=PASS')"
