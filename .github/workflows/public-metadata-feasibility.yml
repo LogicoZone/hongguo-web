@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/public-metadata-feasibility.yml'
       - 'scripts/check-public-page-access.py'
+      - 'scripts/probe-public-rank-metadata.py'
 
 permissions:
   contents: read
@@ -21,3 +22,5 @@ jobs:
           python-version: '3.12'
       - name: Check public HTML and robots policy (bounded, no API access)
         run: python scripts/check-public-page-access.py
+      - name: Probe public title links from ranking HTML (no publishing)
+        run: python scripts/probe-public-rank-metadata.py
