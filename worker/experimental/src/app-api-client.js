@@ -72,9 +72,25 @@ export async function requestJSON(req,transport=fetch){
   if(!response.ok)fail('Upstream status '+response.status);
   if(Number(response.headers.get('content-length')||0)>250_000)fail('Metadata response too large');
   if(!/json/i.test(response.headers.get('content-type')||''))fail('Upstream did not return JSON');
-  const buffer=await response.arrayBuffer();
-  if(buffer.byteLength>250_000)fail('Metadata response too large');
-  const result=JSON.parse(new TextDecoder().decode(buffer));
+  // Cap bytes while streaming, not after buffering an arbitrarily large response.
+  const reader=response.body?.getReader();
+  if(!reader)fail('Empty metadata response');
+  const chunks=[];
+  let size=0;
+  while(true){
+   const {done,value}=await reader.read();
+   if(done)break;
+   size+=value.byteLength;
+   if(size>250_000){
+    await reader.cancel();
+    fail('Metadata response too large');
+   }
+   chunks.push(value);
+  }
+  const payload=new Uint8Array(size);
+  let pos=0;
+  for(const part of chunks){payload.set(part,pos);pos+=part.byteLength;}
+  const result=JSON.parse(new TextDecoder().decode(payload));
   if(result.code!=null&&Number(result.code)!==0)fail('Upstream rejected request code '+String(result.code).slice(0,20));
   return result;
  }finally{clearTimeout(timer);}
