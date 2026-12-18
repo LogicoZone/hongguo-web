@@ -1,0 +1,52 @@
+name: v5 Go-to-Workers Canonical Query Parity
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/gpl-signer-worker]
+    paths:
+      - '.github/workflows/v5-go-worker-parity.yml'
+      - 'scripts/api-feasibility/v5_golden_test.go'
+      - 'scripts/api-feasibility/v5-golden-check.mjs'
+      - 'worker/experimental/src/v5-query.js'
+
+permissions:
+  contents: read
+
+jobs:
+  compare-v5-query:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - name: Checkout experiment
+        uses: actions/checkout@v4
+      - name: Checkout pinned upstream openhongguo v0.4.1
+        uses: actions/checkout@v4
+        with:
+          repository: beilunyang/openhongguo
+          ref: cac5dbc0e1150c0f93e309d8de68bb483f50f499
+          path: .upstream/openhongguo
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate golden fixture from original Go protocol functions
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp scripts/api-feasibility/v5_golden_test.go .upstream/openhongguo/internal/protocol/sign/v5_golden_test.go
+          export V5_FIXTURE_OUT="$GITHUB_WORKSPACE/.upstream/v5-golden.json"
+          cd .upstream/openhongguo
+          go test -run '^TestV5CanonicalGolden$' -count=1 ./internal/protocol/sign
+          test -s "$V5_FIXTURE_OUT"
+      - name: Compare Go golden query and JavaScript Worker implementation
+        run: node scripts/api-feasibility/v5-golden-check.mjs .upstream/v5-golden.json
+      - name: Destroy generated fixture
+        if: always()
+        run: rm -f .upstream/v5-golden.json
