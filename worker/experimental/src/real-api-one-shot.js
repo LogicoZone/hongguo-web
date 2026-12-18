@@ -31,12 +31,13 @@ export default {
    // Only expose broad failure category (never upstream body, headers, cookies or identity).
    let category='client_failure';
    const msg=String(err?.message||'');
-   if(/status 4\d\d/.test(msg))category='upstream_http_4xx';
+   if(err?.name==='UpstreamJSONDecodeError')category='upstream_json_decode_error';
+   else if(/status 4\\d\\d/.test(msg))category='upstream_http_4xx';
    else if(/status 5\d\d/.test(msg))category='upstream_http_5xx';
    else if(/rejected request code/.test(msg))category='upstream_application_rejected';
    else if(/did not return JSON/.test(msg))category='non_json_upstream';
    else if(/timed out|aborted|AbortError/.test(msg))category='timeout';
-   return Response.json({result:'live_search_failed',category,stage,errorClass:err?.name||'Error',realUpstreamRequest:stage==='request_upstream'||stage==='parse_response',
+   return Response.json({result:'live_search_failed',category,stage,errorClass:err?.name||'Error',diagnostic:err?.name==='UpstreamJSONDecodeError'?err.diagnostic:undefined,realUpstreamRequest:stage==='request_upstream'||stage==='parse_response',
     playbackTested:false},{headers:{'Cache-Control':'no-store'}});
   }
  }
