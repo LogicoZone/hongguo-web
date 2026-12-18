@@ -19,6 +19,12 @@
       <p id="fixture-status" role="status" aria-live="polite">尚未搜尋</p>
     </section>
     <section><h2>合成搜尋結果</h2><div class="grid" id="fixture-results"></div></section>
+    <section id="fixture-detail" hidden aria-live="polite">
+      <h2 id="fixture-detail-title"></h2>
+      <p id="fixture-detail-description"></p>
+      <h3>劇集清單（沒有播放來源）</h3>
+      <ol id="fixture-episodes"></ol>
+    </section>
   </main>
   <script type="module">
     import {createFixtureClient} from './js/go-fixture-client.js';
@@ -31,6 +37,7 @@
       event.preventDefault();
       submit.disabled = true;
       results.replaceChildren();
+      document.querySelector('#fixture-detail').hidden=true;
       status.textContent = '讀取本機測試資料…';
       try {
         await client.source();
@@ -44,7 +51,27 @@
           description.textContent = item.description;
           const episodes = document.createElement('p');
           episodes.textContent = '集數：' + item.episodeCount + '（不提供播放）';
-          card.append(title, description, episodes);
+          const open=document.createElement('button');
+          open.type='button';
+          open.textContent='查看測試劇集';
+          open.addEventListener('click',async()=>{
+            open.disabled=true;
+            try{
+              const detail=await client.detail(item.id);
+              document.querySelector('#fixture-detail-title').textContent=detail.title;
+              document.querySelector('#fixture-detail-description').textContent=detail.description;
+              const list=document.querySelector('#fixture-episodes');
+              list.replaceChildren();
+              for(const episode of detail.episodes){
+                const row=document.createElement('li');
+                row.textContent='第 '+episode.number+' 集 '+episode.title+'（不可播放）';
+                list.append(row);
+              }
+              document.querySelector('#fixture-detail').hidden=false;
+            }catch(error){status.textContent='無法讀取劇集：'+error.message;}
+            finally{open.disabled=false;}
+          });
+          card.append(title, description, episodes, open);
           results.append(card);
         }
         status.textContent = '合成資料 · ' + items.length + ' 筆 · 無上游連線';
