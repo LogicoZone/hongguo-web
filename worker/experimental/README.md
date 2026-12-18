@@ -62,3 +62,17 @@ Public pages referenced:
 This mode entails **no scraping or network traffic to Hongguo** and no paid API. The domains are referenced as public webpages; no assumption is made that embedding, republication, or API access is licensed. Source ownership, branding, and permitted reuse should be independently checked.
 
 **Important:** This is a free public-link directory, not a working free Hongguo search API. Avoid changing the production Worker's `/api/dramas` behavior until there's a genuine permitted data source.
+
+## Experimental Cloudflare HTML parser
+
+The `live-html-catalog.js` module uses Cloudflare's `HTMLRewriter` to extract title text and series IDs from a publicly reachable ranking page. It validates source links, caps the response body at 600 KB, checks public robots rules, limits results to 40 items, and uses the Workers cache for six hours.
+
+New paths:
+- `GET /html-parser-check` — synthetic HTML fixture test, no network.
+- `GET /api/live/source` — reports source and whether live retrieval is configured.
+- `GET /api/live/dramas` — live rankings only **after** configuration.
+- `GET /api/live/search?q=...` — searches only the fetched ranking subset, not all Hongguo titles.
+
+The live endpoints **return HTTP 503 by default** and are **not deployed to production**. This is deliberate: source robots access proves technical reachability, not permission to republish or automate the material. Before enabling, confirm website terms and required attribution, then set `ENABLE_PUBLIC_HTML_CATALOG=true` for a separate experimental deployment; do not add it to production until permission and quota checks are complete.
+
+No access to the private Hongguo API, no video playback, no additional server, no paid API.
