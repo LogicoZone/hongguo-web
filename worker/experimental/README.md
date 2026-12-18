@@ -44,3 +44,21 @@ The experimental Worker now serves these **synthetic** catalog paths for fronten
 GitHub Actions now exercises the routes using Wrangler's local workerd runtime. These routes are confined to this experimental branch and Worker; nothing in production or your Cloudflare deployment configuration has been changed.
 
 **Next blocker:** obtaining a free **authorized** Hongguo metadata source. Passing a GPL signing-module smoke test does not grant third-party access to private application endpoints or redistribution rights. Until a permitted source is found, do not represent fixtures as actual drama data or deploy a private-app emulator publicly.
+
+## No-charge, real-title proof of concept (curated links)
+
+A separate `/api/public/*` namespace now contains three **real titles and publicly visible detail-page links**, manually reviewed on 2026-12-18. These are **not live API results** and will not update automatically.
+
+- `GET /api/public/source` — `mode: curated-public-links`, `live: false`, `paidApi: false`.
+- `GET /api/public/dramas` — three manual title references.
+- `GET /api/public/search?q=公路` — filter the curated list.
+- `GET /api/public/dramas/7716027118269778969` — title, episode count and public source link, but **no video streams**.
+
+Public pages referenced:
+- https://hongguoduanju.com/detail?series_id=7716027118269778969
+- https://hongguoduanju.com/detail?series_id=7717682679008742424
+- https://hongguoduanju.com/detail?series_id=7707574881889553432
+
+This mode entails **no scraping or network traffic to Hongguo** and no paid API. The domains are referenced as public webpages; no assumption is made that embedding, republication, or API access is licensed. Source ownership, branding, and permitted reuse should be independently checked.
+
+**Important:** This is a free public-link directory, not a working free Hongguo search API. Avoid changing the production Worker's `/api/dramas` behavior until there's a genuine permitted data source.
