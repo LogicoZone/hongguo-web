@@ -17,7 +17,7 @@ export default {
   const catalog=routeCatalog(request);
   if(catalog)return catalog;
   const pathname=new URL(request.url).pathname;
-  if(!['/offline-check','/request-check','/metadata-check'].includes(pathname))return Response.json({error:'Not found'},{status:404});
+  if(!['/offline-check','/request-check','/metadata-check','/html-parser-check'].includes(pathname))return Response.json({error:'Not found'},{status:404});
   if(pathname==='/html-parser-check'){
    const html='<html><body><a href="/detail?series_id=7717682679008742424"><span>公路求生榜一第四季</span></a><a href="/detail?series_id=7717656028162051134">觉醒伪神</a><a href="https://untrusted.invalid/detail?series_id=7717682679008742424">External</a></body></html>';
    const items=await parsePublicRanking(html);
