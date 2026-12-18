@@ -1,0 +1,57 @@
+# Hongguo Web — GitHub Pages + Cloudflare Workers PoC
+
+An **independent proof-of-concept scaffold** for testing a free static frontend and serverless JSON API. This is **not** a working Hongguo content client. All dramas and metadata are made-up demo entries; the video player uses an unrelated public test MP4. No unofficial Hongguo API, authentication emulation, scraping, DRM circumvention, or video rehosting is included.
+
+## Layout
+
+- `frontend/`: GitHub Pages static frontend, mobile friendly (Traditional Chinese).
+- `worker/`: Cloudflare Worker demo APIs.
+- `.github/workflows/deploy.yml`: publish `frontend/` to GitHub Pages upon pushes to main.
+
+## 1. Deploy API (free Cloudflare Workers plan)
+
+```sh
+cd worker
+npm install
+npx wrangler login
+npm run deploy
+```
+
+Copy the deployed URL, e.g. `https://hongguo-web-api.YOUR_SUBDOMAIN.workers.dev`.
+
+Verify:
+- `https://YOUR_WORKER/health`
+- `https://YOUR_WORKER/api/dramas`
+- `https://YOUR_WORKER/api/search?q=city`
+- `https://YOUR_WORKER/api/dramas/demo-city/episodes/1`
+
+## 2. Configure frontend
+
+Edit `frontend/js/config.js` and replace `https://REPLACE-ME.workers.dev` with your own actual Worker URL, then commit the file.
+
+## 3. Enable GitHub Pages
+
+In GitHub repo **Settings → Pages → Build and deployment**, select **GitHub Actions** as the source. The included workflow publishes the `frontend/` folder. GitHub Actions may need to be enabled in repository settings.
+
+Expected site: `https://logicozone.github.io/hongguo-web/` (subject to Pages activation).
+
+## API contract
+
+| Method / path | Description |
+| --- | --- |
+| `GET /health` | Worker readiness, clearly labels demo mode |
+| `GET /api/dramas` | Demo list |
+| `GET /api/search?q=...` | Demo search |
+| `GET /api/dramas/:id` | Demo details and episodes |
+| `GET /api/dramas/:id/episodes/:episode` | Public sample MP4 URL |
+
+`CORS` uses `*` solely for this read-only demo with no credentials. Restrict allowed origin and add suitable auth/rate limits before integrating sensitive APIs. The Worker does not proxy or cache video data.
+
+## Next validation gates
+
+1. Confirm a **permitted, documented content API** and its access terms. Implement an adapter behind the above contract.
+2. Test request signatures and Cloudflare runtime compatibility using legitimate credentials where provided.
+3. Confirm whether embedding/direct playback of each source is authorized and browser-compatible. Do not treat technically accessible video as licensed.
+4. Validate playback on Safari iPhone and desktop browsers. Keep unsupported/DRM-only playback disabled until licensed playback exists.
+
+No Cloudflare credentials or secrets are committed to the repo. No automatic Worker deploy is configured because it would need Cloudflare account credentials. Set them up separately if desired.
