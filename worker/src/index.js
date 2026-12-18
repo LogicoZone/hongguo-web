@@ -1,3 +1,4 @@
+import {runSigningTest} from './signing-test.js';
 import {sm3,hex} from './sm3.js';
 import { createHash, getHashes } from 'node:crypto';
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Accept','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
@@ -50,6 +51,7 @@ export default {async fetch(request,env){
  const url=new URL(request.url),path=url.pathname;
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
  if(request.method!=='GET')return json({error:'Method not allowed'},405);
+ if(path==='/api/signing-test')return json(runSigningTest());
  if(path==='/api/compat'){
   const checks={};
   for(const alg of ['sha256','md5','sm3']){
