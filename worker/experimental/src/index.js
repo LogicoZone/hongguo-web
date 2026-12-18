@@ -1,3 +1,4 @@
+import {prepareSignedOfflineRequest,summarizePreparedRequest} from './request-builder.js';
 // Isolated offline signing compatibility Worker. NEVER calls Hongguo or signs arbitrary user input.
 // Not wired into the production Worker.
 import {createHash} from 'node:crypto';
@@ -8,9 +9,14 @@ const DEVICE={device_id:'1234567890123456'};
 const TIMESTAMP=1760000000;
 export default {
  async fetch(request){
-  if(new URL(request.url).pathname!=='/offline-check')return Response.json({error:'Not found'},{status:404});
+  const pathname=new URL(request.url).pathname;
+  if(!['/offline-check','/request-check'].includes(pathname))return Response.json({error:'Not found'},{status:404});
   // Import inside handler: upstream bundle calls crypto/randomness during initialization.
   const {default:signer}=await import('../vendor/thl-sign.cjs');
+  if(pathname==='/request-check'){
+   const fixtures=['GET','POST'].map(method=>summarizePreparedRequest(prepareSignedOfflineRequest(signer,method)));
+   return Response.json({offline:true,upstreamRequests:0,requestConstructionPassed:fixtures.every(x=>x.stubMatches&&x.signingHeadersPresent&&x.signaturesRedacted),fixtures},{headers:{'Cache-Control':'no-store'}});
+  }
   const result=[];
   for(const {name,body} of [
    {name:'GET',body:null},
