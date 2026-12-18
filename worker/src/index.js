@@ -4,7 +4,7 @@ const drama=[
  {id:'demo-time',title:'時光來信（示範）',description:'本項目只包含示範資料，不包含紅果影音。',genre:'劇情',episodes:[{number:1}]},
  {id:'demo-adventure',title:'冒險日記（示範）',description:'可在手機 Safari 測試響應式介面。',genre:'冒險',episodes:[{number:1}]}
 ];
-const SAMPLE_VIDEO='https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4';
+const SAMPLE_VIDEO='https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4';
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{...headers,'Content-Type':'application/json; charset=utf-8'}});
 export default {async fetch(request){
  const url=new URL(request.url),path=url.pathname;
