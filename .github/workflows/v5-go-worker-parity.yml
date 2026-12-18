@@ -6,7 +6,7 @@ on:
     branches: [experiment/gpl-signer-worker]
     paths:
       - '.github/workflows/v5-go-worker-parity.yml'
-      - 'scripts/api-feasibility/v5_golden_test.go'
+      - 'scripts/api-feasibility/v5_golden_test.go.txt'
       - 'scripts/api-feasibility/v5-golden-check.mjs'
       - 'worker/experimental/src/v5-query.js'
 
@@ -40,7 +40,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cp scripts/api-feasibility/v5_golden_test.go .upstream/openhongguo/internal/protocol/sign/v5_golden_test.go
+          cp scripts/api-feasibility/v5_golden_test.go.txt .upstream/openhongguo/internal/protocol/sign/v5_golden_test.go
           export V5_FIXTURE_OUT="$GITHUB_WORKSPACE/.upstream/v5-golden.json"
           cd .upstream/openhongguo
           go test -run '^TestV5CanonicalGolden$' -count=1 ./internal/protocol/sign
