@@ -122,4 +122,4 @@ jobs:
             tail -n 70 .upstream/wasm-sdk-start.log || true
             exit 1
           fi
-          node -e "const r=require('./.upstream/wasm-sdk-start-result.json');console.log(JSON.stringify(r));if(!r.passed||r.upstreamRequests!==0||r.clientCreated!==true||r.invalidOperationRejected!==true||r.rejectedSearch!==true||r.mockedTransportCalls<1)process.exit(1);console.log('GO_WASM_WORKER_MOCK_SEARCH_DISPATCH=PASS')"
+          node -e "const r=require('./.upstream/wasm-sdk-start-result.json');console.log(JSON.stringify(r));if(!r.passed||r.upstreamRequests!==0||r.clientCreated!==true||r.invalidOperationRejected!==true||r.fixtureSearchPassed!==true||r.mockedTransportCalls!==2)process.exit(1);console.log('GO_WASM_WORKER_FIXTURE_SEARCH=PASS')"
