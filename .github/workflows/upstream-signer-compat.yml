@@ -1,0 +1,45 @@
+name: Offline Upstream Signer Compatibility
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/upstream-signer-compat.yml'
+      - 'scripts/offline-upstream-signing-test.cjs'
+
+permissions:
+  contents: read
+
+jobs:
+  offline-signer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch pinned upstream signing module for isolated testing
+        run: |
+          mkdir -p .upstream
+          curl --fail --location --retry 2 --silent --show-error \
+            "https://raw.githubusercontent.com/sunnysky123/hongguo-web/35dd1efdeca15aeb898e392d275bb17528844ee4/server/src/core/thl-sign.js" \
+            -o .upstream/thl-sign.cjs
+          test "$(wc -c < .upstream/thl-sign.cjs)" -gt 100000
+      - name: Test six-header API signing offline
+        run: node scripts/offline-upstream-signing-test.cjs .upstream/thl-sign.cjs
+      - name: Inspect Cloudflare Worker bundle compatibility without deployment
+        run: |
+          cat > .upstream/entry.js <<'EOF'
+          import signer from './thl-sign.cjs';
+          export default {
+            fetch() {
+              return Response.json({signerLoaded:typeof signer.sign === 'function'});
+            }
+          };
+          EOF
+          cd worker
+          npm install --no-audit --no-fund
+          npx wrangler deploy ../.upstream/entry.js --name hongguo-signing-compat-offline --compatibility-date 2026-12-01 --compatibility-flags nodejs_compat --dry-run --outdir ../.upstream/out
