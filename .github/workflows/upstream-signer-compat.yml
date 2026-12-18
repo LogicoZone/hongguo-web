@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/upstream-signer-compat.yml'
       - 'scripts/offline-upstream-signing-test.cjs'
+      - 'scripts/compare-worker-signatures.cjs'
 
 permissions:
   contents: read
@@ -30,6 +31,54 @@ jobs:
           test "$(wc -c < .upstream/thl-sign.cjs)" -gt 100000
       - name: Test six-header API signing offline
         run: node scripts/offline-upstream-signing-test.cjs .upstream/thl-sign.cjs
+      - name: Validate actual Workers runtime signer parity (offline)
+        run: |
+          cat > .upstream/worker-runtime.js <<'EOF'
+          import signer from './thl-sign.cjs';
+          import { createHash } from 'node:crypto';
+          import { Buffer } from 'node:buffer';
+          const epoch = 1760000000;
+          const device = {device_id:'1234567890123456'};
+          const url = 'https://example.invalid/test?device_id=1234567890123456&aid=8662';
+          const names = ['x-gorgon','x-khronos','x-ladon','x-argus','x-helios','x-medusa'];
+          function digest(signature){
+            return createHash('sha256').update(JSON.stringify(names.map(x=>signature[x]))).digest('hex');
+          }
+          export default {
+            async fetch(request) {
+              if (new URL(request.url).pathname !== '/offline-test') return new Response('Not found',{status:404});
+              const cases = [
+                {name:'GET',body:null},
+                {name:'POST',body:Buffer.from('{"offline":true}')}
+              ];
+              return Response.json({
+                runtime:'workerd',offline:true,
+                results:cases.map(sample=>({
+                  name:sample.name,
+                  digest:digest(signer.sign(url,sample.body,epoch,device))
+                }))
+              });
+            }
+          };
+          EOF
+          cd worker
+          npx wrangler dev ../.upstream/worker-runtime.js --local --ip 127.0.0.1 --port 8798 --compatibility-date 2026-12-01 --compatibility-flags nodejs_compat > ../.upstream/worker.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          cd ..
+          ready=0
+          for attempt in $(seq 1 40); do
+            if curl --silent --fail --max-time 2 http://127.0.0.1:8798/offline-test -o .upstream/workerd-result.json; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != "1" ]; then
+            cat .upstream/worker.log
+            exit 1
+          fi
+          node scripts/compare-worker-signatures.cjs .upstream/thl-sign.cjs .upstream/workerd-result.json
       - name: Inspect Cloudflare Worker bundle compatibility without deployment
         run: |
           cat > .upstream/entry.js <<'EOF'
