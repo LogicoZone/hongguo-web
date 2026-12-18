@@ -26,6 +26,22 @@ export function createFixtureClient(base = LOCAL_ORIGIN, fetcher = globalThis.fe
         throw new Error('Unexpected fixture source');
       return { mode: data.mode, offline: true, live: false, playbackAvailable: false };
     },
+    async detail(id) {
+      if (typeof id !== 'string' || !/^[0-9]{1,30}$/.test(id))
+        throw new TypeError('Invalid fixture series ID');
+      const data = await get('/api/go/dramas/' + id);
+      offline(data);
+      if (data.offlineFixture !== true || data.source !== 'go-wasm-fixture' ||
+          data.id !== id || typeof data.title !== 'string' || !data.title ||
+          data.playbackAvailable !== false || !Array.isArray(data.episodes) ||
+          data.episodes.length > 500 || !data.episodes.every(ep =>
+            Number.isSafeInteger(ep.number) && ep.number > 0 &&
+            typeof ep.title === 'string'))
+        throw new Error('Unexpected fixture detail response');
+      return {id:data.id,title:data.title,description:String(data.description || ''),
+        episodes:data.episodes.map(ep=>({number:ep.number,title:ep.title})),
+        playbackAvailable:false};
+    },
     async search(query) {
       if (typeof query !== 'string' || !query.trim() || query.trim().length > 80)
         throw new TypeError('Search query must contain 1–80 characters');
