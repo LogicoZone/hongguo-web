@@ -6,6 +6,7 @@ on:
     branches: [experiment/gpl-signer-worker]
     paths:
       - '.github/workflows/v5-wasm-runtime-feasibility.yml'
+      - 'worker/experimental/src/wasm-runtime-check.js'
 
 permissions:
   contents: read
@@ -58,3 +59,35 @@ jobs:
           print('WORKERS_CPU_AND_STARTUP=NOT_TESTED')
           print('REAL_UPSTREAM_REQUESTS=0')
           PY
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify Go WASM module loads inside real local workerd
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p worker/experimental/wasm
+          cp .upstream/openhongguo.wasm worker/experimental/wasm/openhongguo.wasm
+          cd worker
+          npm install --no-audit --no-fund
+          npx wrangler dev experimental/src/wasm-runtime-check.js --local --ip 127.0.0.1 --port 8796 --compatibility-date 2026-12-01 --compatibility-flags nodejs_compat > ../.upstream/wasm-runtime.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          cd ..
+          passed=0
+          for i in $(seq 1 30); do
+            status=$(curl --silent --output .upstream/wasm-runtime-result.json --write-out '%{http_code}' http://127.0.0.1:8796/wasm-runtime-check || true)
+            if [ "$status" = "200" ]; then
+              passed=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$passed" != "1" ]; then
+            cat .upstream/wasm-runtime-result.json || true
+            tail -n 65 .upstream/wasm-runtime.log || true
+            exit 1
+          fi
+          node -e "const r=require('./.upstream/wasm-runtime-result.json');console.log(JSON.stringify(r));if(!r.passed||r.initialized!==false||r.upstreamRequests!==0)process.exit(1);console.log('GO_WASM_WORKER_MODULE_LOAD=PASS')"
