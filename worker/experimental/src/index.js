@@ -1,3 +1,4 @@
+import {routePublicHtmlCatalog,parsePublicRanking} from './live-html-catalog.js';
 import {routeCatalog} from './catalog-router.js';
 import {normalizeList,normalizeDetail,offlineMetadataFixtures} from './metadata-adapter.js';
 import {prepareSignedOfflineRequest,summarizePreparedRequest} from './request-builder.js';
@@ -10,11 +11,18 @@ const TEST_URL='https://example.invalid/offline?device_id=1234567890123456&aid=8
 const DEVICE={device_id:'1234567890123456'};
 const TIMESTAMP=1760000000;
 export default {
- async fetch(request){
+ async fetch(request,env,ctx){
+  const live=await routePublicHtmlCatalog(request,env,ctx);
+  if(live)return live;
   const catalog=routeCatalog(request);
   if(catalog)return catalog;
   const pathname=new URL(request.url).pathname;
   if(!['/offline-check','/request-check','/metadata-check'].includes(pathname))return Response.json({error:'Not found'},{status:404});
+  if(pathname==='/html-parser-check'){
+   const html='<html><body><a href="/detail?series_id=7717682679008742424"><span>公路求生榜一第四季</span></a><a href="/detail?series_id=7717656028162051134">觉醒伪神</a><a href="https://untrusted.invalid/detail?series_id=7717682679008742424">External</a></body></html>';
+   const items=await parsePublicRanking(html);
+   return Response.json({offline:true,passed:items.length===2&&items[0].title==='公路求生榜一第四季'&&items.every(x=>!x.playbackAvailable),items});
+  }
   if(pathname==='/metadata-check'){
    const search=normalizeList(offlineMetadataFixtures.search);
    const rank=normalizeList(offlineMetadataFixtures.rank);
