@@ -132,7 +132,7 @@ jobs:
           test "$status" = "404"
           node -e "const fs=require('fs');const read=n=>JSON.parse(fs.readFileSync('.upstream/'+n+'.json'));const src=read('catalog-source'),list=read('catalog-list'),search=read('catalog-search'),detail=read('catalog-detail');if(src.mode!=='offline-fixture'||src.realHongguo!==false||list.items.length!==3||search.items.length!==3||detail.episodes.length!==2||!list.offlineFixture)process.exit(1);console.log('Catalog API contract: PASS (fixture listings/search/details; playback disabled)')"
           curl --silent --show-error --fail http://127.0.0.1:8799/api/public/dramas -o .upstream/public-list.json
-          curl --silent --show-error --fail 'http://127.0.0.1:8799/api/public/search?q=%E9%96%83%E5%A9%9A' -o .upstream/public-search.json
+          curl --silent --show-error --fail 'http://127.0.0.1:8799/api/public/search?q=%E5%85%AC%E8%B7%AF' -o .upstream/public-search.json
           curl --silent --show-error --fail http://127.0.0.1:8799/api/public/dramas/7716027118269778969 -o .upstream/public-detail.json
           node -e "const fs=require('fs');const r=n=>JSON.parse(fs.readFileSync('.upstream/'+n+'.json'));const list=r('public-list'),search=r('public-search'),detail=r('public-detail');if(list.items.length!==3||!list.items.every(x=>x.source==='public-website-reference'&&!x.playbackAvailable)||search.items.length!==1||detail.episodes.length!==0||!detail.officialUrl.startsWith('https://hongguoduanju.com/detail?'))process.exit(1);console.log('Curated real-title links: PASS (3 references, 1 search result, no playback)')"
 
