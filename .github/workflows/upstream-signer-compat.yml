@@ -153,4 +153,4 @@ jobs:
           node -e "const fs=require('fs');const r=n=>JSON.parse(fs.readFileSync('.upstream/'+n+'.json'));if(!r('html-parser-check').passed||r('html-parser-check').items.length!==2||r('live-source').enabled!==false)process.exit(1);console.log('Public HTML parser: PASS; live source disabled by default; no upstream I/O')"
 
           curl --silent --show-error --fail http://127.0.0.1:8799/api-client-check -o .upstream/api-client-check.json
-          node -e "const r=require('./.upstream/api-client-check.json');if(!r.offline||!r.passed||r.upstreamRequests!==0||r.requests.length!==3)process.exit(1);console.log('Signed JSON adapter mock checks: PASS')"
+          node -e "const r=require('./.upstream/api-client-check.json');if(!r.offline||!r.passed||r.upstreamRequests!==0||r.requests.length!==3||r.rejections.length!==4||!r.rejections.every(x=>x.rejected))process.exit(1);console.log('Signed JSON adapter mock checks: PASS')"
