@@ -1,4 +1,4 @@
-import {buildV5UnsignedSearch,orderedSearchPairs,V5_APP_VERSION} from './v5-query.js';
+import {buildV5UnsignedSearch,buildV5UnsignedHeaders,orderedSearchPairs,V5_APP_VERSION} from './v5-query.js';
 import {routeJsonApi} from './json-api-router.js';
 import {buildSearch,buildRank,buildDetails,signRequest,requestJSON,parseResponse} from './app-api-client.js';
 import {routePublicHtmlCatalog,parsePublicRanking} from './live-html-catalog.js';
@@ -31,7 +31,13 @@ export default {
    const expectedPrefix=['iid','device_id','ac','channel','aid','app_name','cdid','version_code','version_name'];
    const expectedTail=['query','tab_type','count','offset','use_correct','bookshelf_search_plan',
     'search_source','tab_name','bookstore_tab','user_is_login','ts','_rticket'];
+   const h=buildV5UnsignedHeaders(1760000000123);
    const tests={
+    v5Headers:h['x-khronos']==='1760000000' &&
+      h['x-ss-req-ticket']==='1760000000123' &&
+      h['x-ladon']===btoa(String.fromCharCode(0x68,0xe7,0x78,0x00)) &&
+      h['sdk-version']==='2'&&h['x-vc-bdturing-sdk-version']==='3.7.2.cn'&&
+      !Object.hasOwn(h,'x-medusa'),
     version:V5_APP_VERSION==='7.3.9.32'&&input.query.includes('version_code=73932'),
     prefix:expectedPrefix.every((v,i)=>keys[i]===v),
     tail:expectedTail.every((v,i)=>keys[keys.length-expectedTail.length+i]===v),
