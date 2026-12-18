@@ -1,3 +1,4 @@
+import {sm3,hex} from './sm3.js';
 import { createHash, getHashes } from 'node:crypto';
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Accept','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const drama=[
@@ -59,7 +60,12 @@ export default {async fetch(request,env){
       checks[alg]={supported:false};
     }
   }
-  return json({runtime:'cloudflare-workers',nodeCrypto:true,hashes:checks,signingIntegration:'not-configured',note:'Cryptographic capability test only; no upstream Hongguo requests are made.'});
+  const vectors=[
+    {message:'abc',expected:'66c7f0f462eeedd9d1f2d46bdc10e4e24167c4875cf2f7a2297da02b8f4ba8e0'},
+    {message:'',expected:'1ab21d8355cfa17f8e61194831e81a8f22bec8c728fefb747ed035eb5082aa2b'}
+  ];
+  const sm3Tests=vectors.map(v=>({message:v.message||'(empty)',passed:hex(sm3(v.message))===v.expected}));
+  return json({runtime:'cloudflare-workers',nodeCrypto:true,hashes:checks,portableSm3:{available:true,selfTests:sm3Tests,passed:sm3Tests.every(x=>x.passed)},signingIntegration:'not-configured',note:'Pure-JS SM3 compatibility only; no upstream Hongguo requests are made.'});
  }
  if(path==='/health'||path==='/api/health')return json({ok:true,runtime:'cloudflare-workers',mode:catalogEnabled(env)?'catalog-configured':'demo',timestamp:new Date().toISOString()});
  if(path==='/api/source')return json({mode:everyinfraEnabled(env)?'everyinfra':catalogEnabled(env)?'catalog-configured':'demo',catalogConfigured:catalogEnabled(env),note:'EveryInfra is an optional metered third-party metadata provider. No video playback is included.'});
