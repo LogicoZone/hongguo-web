@@ -154,3 +154,30 @@ jobs:
 
           curl --silent --show-error --fail http://127.0.0.1:8799/api-client-check -o .upstream/api-client-check.json
           node -e "const r=require('./.upstream/api-client-check.json');if(!r.offline||!r.passed||r.upstreamRequests!==0||r.requests.length!==3||r.rejections.length!==4||!r.rejections.every(x=>x.rejected))process.exit(1);console.log('Signed JSON adapter mock checks: PASS')"
+          curl --silent --show-error --fail http://127.0.0.1:8799/api/json/source -o .upstream/json-source-disabled.json
+          disabled_status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8799/api/json/dramas)
+          test "$disabled_status" = "503"
+          node -e "const r=require('./.upstream/json-source-disabled.json');if(r.mode!=='disabled'||r.authorizedLiveAccess!==false||r.upstreamRequests!==0)process.exit(1)"
+          cd worker
+          npx wrangler dev experimental/src/index.js --local --ip 127.0.0.1 --port 8801 --compatibility-flags nodejs_compat --var HG_JSON_PROVIDER:fixture > ../.upstream/json-fixture.log 2>&1 &
+          JSON_PID=$!
+          cd ..
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail --max-time 2 http://127.0.0.1:8801/api/json/dramas -o .upstream/json-fixture-list.json; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != "1" ]; then
+            tail -n 35 .upstream/json-fixture.log
+            exit 1
+          fi
+          curl --silent --show-error --fail 'http://127.0.0.1:8801/api/json/search?q=%E6%B8%AC%E8%A9%A6' -o .upstream/json-fixture-search.json
+          curl --silent --show-error --fail http://127.0.0.1:8801/api/json/dramas/111111111 -o .upstream/json-fixture-detail.json
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8801/api/json/dramas/111111111/episodes/1)
+          test "$status" = "404"
+          node -e "const fs=require('fs');const r=n=>JSON.parse(fs.readFileSync('.upstream/'+n+'.json'));const list=r('json-fixture-list'),search=r('json-fixture-search'),detail=r('json-fixture-detail');if(!list.demo||list.items.length!==1||search.items.length!==1||detail.episodes.length!==2||list.items[0].playbackAvailable!==false)process.exit(1);console.log('API-first frontend contract: PASS (real JSON parsers with fixture provider; no upstream I/O)')"
+          kill "$JSON_PID" 2>/dev/null || true
+
