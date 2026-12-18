@@ -8,6 +8,7 @@ on:
       - '.github/workflows/v5-wasm-runtime-feasibility.yml'
       - 'worker/experimental/src/wasm-runtime-check.js'
       - 'scripts/check-go-wasm-runtime.mjs'
+      - 'worker/experimental/src/wasm-sdk-start-check.js'
 
 permissions:
   contents: read
@@ -96,3 +97,29 @@ jobs:
       - name: Execute actual Go WASM SDK bootstrap with offline validation (Node)
         shell: bash
         run: node scripts/check-go-wasm-runtime.mjs
+
+      - name: Execute Go SDK bridge startup in local workerd (no network)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp "$(go env GOROOT)/misc/wasm/wasm_exec.js" worker/experimental/wasm/wasm_exec.js
+          cd worker
+          npx wrangler dev experimental/src/wasm-sdk-start-check.js --local --ip 127.0.0.1 --port 8795 --compatibility-date 2026-12-01 --compatibility-flags nodejs_compat > ../.upstream/wasm-sdk-start.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          cd ..
+          ready=0
+          for i in $(seq 1 35); do
+            status=$(curl --silent --max-time 3 --output .upstream/wasm-sdk-start-result.json --write-out '%{http_code}' http://127.0.0.1:8795/wasm-sdk-start-check || true)
+            if [ "$status" = "200" ]; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != "1" ]; then
+            head -c 2500 .upstream/wasm-sdk-start-result.json || true
+            tail -n 70 .upstream/wasm-sdk-start.log || true
+            exit 1
+          fi
+          node -e "const r=require('./.upstream/wasm-sdk-start-result.json');console.log(JSON.stringify(r));if(!r.passed||r.upstreamRequests!==0||r.clientCreated!==false)process.exit(1);console.log('GO_WASM_WORKER_SDK_START=PASS')"
