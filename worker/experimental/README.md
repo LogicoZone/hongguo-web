@@ -30,3 +30,17 @@ The new `src/request-builder.js` prepares **synthetic** GET and POST requests. I
 `GET /request-check` executes this offline diagnostic in the local experimental Worker. The GitHub Actions workflow checks `requestConstructionPassed: true`.
 
 **Not yet proven:** signature validity to a real Hongguo API, platform authorization, or drama metadata retrieval. The test target is intentionally `example.invalid`; the production Worker remains unchanged.
+
+## End-to-end API contract smoke test
+
+The experimental Worker now serves these **synthetic** catalog paths for frontend integration checks:
+
+- `GET /api/source` → explicitly reports `offline-fixture`, `realHongguo:false`.
+- `GET /api/dramas` → three synthetic drama entries from fixture data.
+- `GET /api/search?q=...` → filters fixture entries.
+- `GET /api/dramas/111111111` → fixture detail and two episodes.
+- `GET /api/dramas/111111111/episodes/1` → intentionally returns HTTP 404 (no licensed video).
+
+GitHub Actions now exercises the routes using Wrangler's local workerd runtime. These routes are confined to this experimental branch and Worker; nothing in production or your Cloudflare deployment configuration has been changed.
+
+**Next blocker:** obtaining a free **authorized** Hongguo metadata source. Passing a GPL signing-module smoke test does not grant third-party access to private application endpoints or redistribution rights. Until a permitted source is found, do not represent fixtures as actual drama data or deploy a private-app emulator publicly.
