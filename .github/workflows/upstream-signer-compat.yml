@@ -124,3 +124,12 @@ jobs:
           curl --silent --show-error --fail http://127.0.0.1:8799/metadata-check -o .upstream/metadata-check.json
           node -e "const r=require('./.upstream/metadata-check.json');if(!r.offline||!r.metadataNormalized||r.upstreamRequests!==0||r.search.items.length!==2||r.rank.items.length!==1||r.detail.episodes.length!==2)process.exit(1);console.log('Offline metadata normalization: PASS (search, rank, episode details; no upstream I/O)')"
 
+          curl --silent --show-error --fail http://127.0.0.1:8799/api/source -o .upstream/catalog-source.json
+          curl --silent --show-error --fail http://127.0.0.1:8799/api/dramas -o .upstream/catalog-list.json
+          curl --silent --show-error --fail 'http://127.0.0.1:8799/api/search?q=%E6%B8%AC%E8%A9%A6' -o .upstream/catalog-search.json
+          curl --silent --show-error --fail http://127.0.0.1:8799/api/dramas/111111111 -o .upstream/catalog-detail.json
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8799/api/dramas/111111111/episodes/1)
+          test "$status" = "404"
+          node -e "const fs=require('fs');const read=n=>JSON.parse(fs.readFileSync('.upstream/'+n+'.json'));const src=read('catalog-source'),list=read('catalog-list'),search=read('catalog-search'),detail=read('catalog-detail');if(src.mode!=='offline-fixture'||src.realHongguo!==false||list.items.length!==3||search.items.length!==3||detail.episodes.length!==2||!list.offlineFixture)process.exit(1);console.log('Catalog API contract: PASS (fixture listings/search/details; playback disabled)')"
+
+
