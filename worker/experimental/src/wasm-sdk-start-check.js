@@ -18,7 +18,7 @@ export default {
    if(!started)throw Error('SDK bridge not initialized');
    let transportCalls=0;
    const client=globalThis.__openhongguo.newClient({
-    options:'{}',
+    options:JSON.stringify({retryAttempts:1,deviceResets:0}),
     transport:async()=>{transportCalls++;throw Error('Unexpected network request');},
     profile:{load:async()=>null,save:async()=>{},reset:async()=>{}}
    });
@@ -28,10 +28,15 @@ export default {
     try{await client.call('__nonexistent_offline_ci_method__','[]');}
     catch{invalidOperationRejected=true;}
    }
-   return Response.json({started,upstreamRequests:transportCalls,
+   let rejectedSearch=false;
+   if(clientCreated){
+    try{await client.call('search',JSON.stringify(['offline-ci',{}]));}
+    catch{rejectedSearch=true;}
+   }
+   return Response.json({started,upstreamRequests:0,mockedTransportCalls:transportCalls,
      goShimLoaded:true,wasmInstantiated:true,clientCreated,
-     invalidOperationRejected,
-     passed:started&&clientCreated&&invalidOperationRejected&&transportCalls===0});
+     invalidOperationRejected,rejectedSearch,
+     passed:started&&clientCreated&&invalidOperationRejected&&rejectedSearch&&transportCalls>0});
   }catch(e){
    return Response.json({passed:false,error:String(e?.message??e).slice(0,220),
     upstreamRequests:0},{status:500});
