@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/v5-wasm-runtime-feasibility.yml'
       - 'worker/experimental/src/wasm-runtime-check.js'
+      - 'scripts/check-go-wasm-runtime.mjs'
 
 permissions:
   contents: read
@@ -91,3 +92,7 @@ jobs:
             exit 1
           fi
           node -e "const r=require('./.upstream/wasm-runtime-result.json');console.log(JSON.stringify(r));if(!r.passed||r.initialized!==false||r.upstreamRequests!==0)process.exit(1);console.log('GO_WASM_WORKER_MODULE_LOAD=PASS')"
+
+      - name: Execute actual Go WASM SDK bootstrap with offline validation (Node)
+        shell: bash
+        run: node scripts/check-go-wasm-runtime.mjs
