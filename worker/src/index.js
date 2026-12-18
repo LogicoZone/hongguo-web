@@ -1,3 +1,4 @@
+import { createHash, getHashes } from 'node:crypto';
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Accept','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const drama=[
  {id:'demo-city',title:'城市微光（示範）',description:'用來測試搜尋、選集、收藏及播放流程的虛構作品。',genre:'現代',episodes:[{number:1},{number:2}]},
@@ -48,6 +49,18 @@ export default {async fetch(request,env){
  const url=new URL(request.url),path=url.pathname;
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
  if(request.method!=='GET')return json({error:'Method not allowed'},405);
+ if(path==='/api/compat'){
+  const checks={};
+  for(const alg of ['sha256','md5','sm3']){
+    try {
+      const digest=createHash(alg).update('abc').digest('hex');
+      checks[alg]={supported:true,digestLength:digest.length};
+    } catch(e) {
+      checks[alg]={supported:false};
+    }
+  }
+  return json({runtime:'cloudflare-workers',nodeCrypto:true,hashes:checks,signingIntegration:'not-configured',note:'Cryptographic capability test only; no upstream Hongguo requests are made.'});
+ }
  if(path==='/health'||path==='/api/health')return json({ok:true,runtime:'cloudflare-workers',mode:catalogEnabled(env)?'catalog-configured':'demo',timestamp:new Date().toISOString()});
  if(path==='/api/source')return json({mode:everyinfraEnabled(env)?'everyinfra':catalogEnabled(env)?'catalog-configured':'demo',catalogConfigured:catalogEnabled(env),note:'EveryInfra is an optional metered third-party metadata provider. No video playback is included.'});
 
