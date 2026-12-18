@@ -90,7 +90,20 @@ export async function requestJSON(req,transport=fetch){
   const payload=new Uint8Array(size);
   let pos=0;
   for(const part of chunks){payload.set(part,pos);pos+=part.byteLength;}
-  const result=JSON.parse(new TextDecoder().decode(payload));
+  let result;
+  try {
+   result=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(payload));
+  }catch(error){
+   const diagnostic=new Error('Upstream JSON decode failed');
+   diagnostic.name='UpstreamJSONDecodeError';
+   diagnostic.diagnostic={byteCount:payload.byteLength,contentType:response.headers.get('content-type')||'',
+    firstByte:payload.byteLength?payload[0]:null,
+    isEmpty:payload.byteLength===0,
+    utf8Decoding: error instanceof TypeError?'invalid-utf8':'decoded',
+    looksLikeHTML:payload[0]===60,
+    looksLikeJSON:[123,91].includes(payload[0])};
+   throw diagnostic;
+  }
   if(result.code!=null&&Number(result.code)!==0)fail('Upstream rejected request code '+String(result.code).slice(0,20));
   return result;
  }finally{clearTimeout(timer);}
