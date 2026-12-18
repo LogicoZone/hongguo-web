@@ -89,3 +89,33 @@ export function buildV5UnsignedSearch(profile,term,nowMillis){
   query,requiresV5Signer:true,networkAllowed:false};
 }
 export const V5_APP_VERSION=VERSION_NAME;
+
+// Ported from openhongguo internal/protocol/sign/request.go.
+// These are UNSIGNED request headers only; signatures require v5 algorithms.
+// Keeping this function separate prevents accidentally treating them as signed.
+export function buildV5UnsignedHeaders(nowMillis,hasBody=false){
+ if(!Number.isSafeInteger(nowMillis)||nowMillis<1000000000000)
+  throw new TypeError('Invalid timestamp');
+ const seconds=Math.floor(nowMillis/1000);
+ const bigEndian=new Uint8Array(4);
+ const littleEndian=new Uint8Array(4);
+ for(let i=0;i<4;i++){
+  bigEndian[i]=(seconds>>>((3-i)*8))&255;
+  littleEndian[i]=(seconds>>>(i*8))&255;
+ }
+ const headers={
+  'Accept':'application/json; charset=utf-8,application/x-protobuf',
+  'x-xs-from-web':'0',
+  'x-ss-req-ticket':String(nowMillis),
+  'x-tt-request-tag':'t=0;n=0',
+  'sdk-version':'2',
+  'passport-sdk-version':'50561',
+  'x-vc-bdturing-sdk-version':'3.7.2.cn',
+  'x-khronos':String(seconds),
+  'x-ladon':btoa(String.fromCharCode(...bigEndian)),
+  'x-argus':btoa(String.fromCharCode(...littleEndian)),
+  'x-tt-dt':''
+ };
+ if(hasBody)headers['Content-Type']='application/json; charset=UTF-8';
+ return headers;
+}
