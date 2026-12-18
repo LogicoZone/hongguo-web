@@ -15,9 +15,23 @@ export default {
    // Do not await: this program intentionally runs indefinitely after exporting the bridge.
    void go.run(instance);
    const started=typeof globalThis.__openhongguo?.newClient==='function';
-   return Response.json({started,upstreamRequests:0,
-     goShimLoaded:true,wasmInstantiated:true,clientCreated:false,
-     passed:started});
+   if(!started)throw Error('SDK bridge not initialized');
+   let transportCalls=0;
+   const client=globalThis.__openhongguo.newClient({
+    options:'{}',
+    transport:async()=>{transportCalls++;throw Error('Unexpected network request');},
+    profile:{load:async()=>null,save:async()=>{},reset:async()=>{}}
+   });
+   const clientCreated=typeof client?.call==='function';
+   let invalidOperationRejected=false;
+   if(clientCreated){
+    try{await client.call('__nonexistent_offline_ci_method__','[]');}
+    catch{invalidOperationRejected=true;}
+   }
+   return Response.json({started,upstreamRequests:transportCalls,
+     goShimLoaded:true,wasmInstantiated:true,clientCreated,
+     invalidOperationRejected,
+     passed:started&&clientCreated&&invalidOperationRejected&&transportCalls===0});
   }catch(e){
    return Response.json({passed:false,error:String(e?.message??e).slice(0,220),
     upstreamRequests:0},{status:500});
