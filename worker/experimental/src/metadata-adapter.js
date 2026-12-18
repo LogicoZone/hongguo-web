@@ -9,7 +9,7 @@ export function normalizeDrama(row){
  const id=String(row.series_id??row.book_id??'').trim();
  const title=text(row.title??row.series_title,250);
  if(!/^\d{1,30}$/.test(id)||!title)return null;
- return {id,title,description:text(row.abstract??row.series_intro,1500),genre:Array.isArray(row.tags)?row.tags.filter(x=>typeof x==='string').join('、').slice(0,100):'',coverUrl:secureImage(row.cover??row.series_cover),episodeCount:Math.min(count(row.episode_cnt??row.episode_cnt),5000),playbackAvailable:false};
+ return {id,title,description:text(row.abstract??row.series_intro,1500),genre:Array.isArray(row.tags)?row.tags.filter(x=>typeof x==='string').join('、').slice(0,100):'',coverUrl:secureImage(row.cover??row.series_cover),episodeCount:Math.min(count(row.episode_cnt??row.episode_count),5000),playbackAvailable:false};
 }
 export function normalizeList(rows){
  if(!Array.isArray(rows))throw new TypeError('Expected normalized upstream item list');
