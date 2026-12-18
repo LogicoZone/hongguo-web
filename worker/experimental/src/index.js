@@ -1,3 +1,4 @@
+import {buildV5UnsignedSearch,orderedSearchPairs,V5_APP_VERSION} from './v5-query.js';
 import {routeJsonApi} from './json-api-router.js';
 import {buildSearch,buildRank,buildDetails,signRequest,requestJSON,parseResponse} from './app-api-client.js';
 import {routePublicHtmlCatalog,parsePublicRanking} from './live-html-catalog.js';
@@ -21,7 +22,28 @@ export default {
   const catalog=routeCatalog(request);
   if(catalog)return catalog;
   const pathname=new URL(request.url).pathname;
-  if(!['/offline-check','/request-check','/metadata-check','/html-parser-check','/api-client-check'].includes(pathname))return Response.json({error:'Not found'},{status:404});
+  if(!['/offline-check','/request-check','/metadata-check','/html-parser-check','/api-client-check','/v5-query-check'].includes(pathname))return Response.json({error:'Not found'},{status:404});
+  if(pathname==='/v5-query-check'){
+   const profile={deviceId:'1234567890123456',installId:'9876543210123456',
+    cdid:'12345678-1234-4123-8123-123456789012',openudid:'0011223344556677'};
+   const input=buildV5UnsignedSearch(profile,'全球死考',1760000000123);
+   const keys=input.query.split('&').map(x=>x.split('=')[0]);
+   const expectedPrefix=['iid','device_id','ac','channel','aid','app_name','cdid','version_code','version_name'];
+   const expectedTail=['query','tab_type','count','offset','use_correct','bookshelf_search_plan',
+    'search_source','tab_name','bookstore_tab','user_is_login','ts','_rticket'];
+   const tests={
+    version:V5_APP_VERSION==='7.3.9.32'&&input.query.includes('version_code=73932'),
+    prefix:expectedPrefix.every((v,i)=>keys[i]===v),
+    tail:expectedTail.every((v,i)=>keys[keys.length-expectedTail.length+i]===v),
+    utf8:input.query.includes('query=%E5%85%A8%E7%90%83%E6%AD%BB%E8%80%83'),
+    timestamps:input.query.endsWith('ts=1760000000&_rticket=1760000000123'),
+    allDeviceFields:orderedSearchPairs(profile,'全球死考').length===39,
+    nonNetwork:input.networkAllowed===false&&input.requiresV5Signer===true
+   };
+   return Response.json({offline:true,upstreamRequests:0,passed:Object.values(tests).every(Boolean),
+    tests,queryKeys:keys,signatureGenerated:false,deviceValuesRedacted:true},
+    {headers:{'Cache-Control':'no-store'}});
+  }
   if(pathname==='/api-client-check'){
    const {default:signer}=await import('../vendor/thl-sign.cjs');
    const deviceId='1234567890123456',now=1760000000123;
