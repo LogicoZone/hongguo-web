@@ -122,6 +122,7 @@ test('official directory has fixed public links, searchable without upstream cal
  const verified=data.items.find(i=>i.id==='7697622096326708286');
  assert.deepEqual(verified.webAvailability.locked,[[6,60],[91,100]]);
  assert.deepEqual(verified.webAvailability.open,[[1,5]]);
+ assert.deepEqual(verified.sdkCatalog,{checkedOn:'2026-12-19',episodeCount:100});
  const traditional=await json('/api/official?q='+encodeURIComponent('網戀'));
  assert.equal(traditional.items.length,1);assert.equal(traditional.items[0].id,'7707277644429020222');
  assert.equal((await json('/api/official?q='+encodeURIComponent('逐鸾'))).items.length,1);

@@ -74,7 +74,7 @@ test('official episode selection routes observed locks to app and only offers ex
  const document={querySelector(s){if(!els.has(s))els.set(s,new Element());return els.get(s);},createElement(){return new Element();}};
  const localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
  const id='7697622096326708286';
- const item={id,title:'Fixture',episodeCount:100,officialUrl:'https://hongguoduanju.com/player/'+id,webAvailability:{checkedOn:'2026-12-18',open:[[1,5]],locked:[[6,60],[91,100]]}};
+ const item={id,title:'Fixture',episodeCount:100,sdkCatalog:{checkedOn:'2026-12-19',episodeCount:100},officialUrl:'https://hongguoduanju.com/player/'+id,webAvailability:{checkedOn:'2026-12-18',open:[[1,5]],locked:[[6,60],[91,100]]}};
  let configured=false;
  const api=async path=>{
   calls.push(path);
@@ -86,10 +86,13 @@ test('official episode selection routes observed locks to app and only offers ex
  };
  vm.runInNewContext(source,{document,localStorage,api,URL});
  await tick();
- const select=()=>els.get('#grid').children[0].children[2].children[2].emit('click');
+ assert.match(els.get('#grid').children[0].children[2].textContent,/SDK/);
+ const select=()=>els.get('#grid').children[0].children.at(-1).children[2].emit('click');
  await select();await tick();
  const rows=els.get('#episodes').children;
  assert.equal(rows[0].children[1].href,item.officialUrl);
+ assert.match(rows[0].children[1].textContent,/觀看第 1 集/);
+ assert.match(els.get('#playback-note').textContent,/SDK 劇集目錄查核/);
  assert.equal(rows[50].children[1].href,'https://hongguoduanju.com/download');
  assert.equal(rows[99].children[1].href,'https://hongguoduanju.com/download');
  assert.match(rows[69].children[0].textContent,/未查核/);

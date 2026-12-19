@@ -27,6 +27,7 @@ function renderOfficial(list,title){
   const card=document.createElement('article');card.className='card official-card';
   const heading=document.createElement('strong');heading.textContent=item.title;card.append(heading);
   const meta=document.createElement('p');meta.textContent=item.genre+(Number.isSafeInteger(item.episodeCount)?' · '+item.episodeCount+' 集（查核時）':'');card.append(meta);
+  if(item.sdkCatalog?.episodeCount===item.episodeCount){const hint=document.createElement('span');hint.className='chip';hint.textContent='SDK 已查核 '+item.sdkCatalog.episodeCount+' 集';card.append(hint);}
   const actions=document.createElement('div');actions.className='actions';
   const link=document.createElement('a');link.className='watch-link';link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='前往紅果觀看 ↗';
   link.addEventListener('click',()=>{const history=store('official_history').filter(x=>x!==item.id);history.unshift(item.id);save('official_history',history.slice(0,30));});
@@ -52,12 +53,13 @@ async function openOfficial(item){
   const label=document.createElement('span');label.textContent='第 '+n+' 集 · '+(state==='locked'?'網頁鎖定':state==='open'?'網頁開放':'未查核');
   const link=document.createElement('a');link.className='watch-link';link.target='_blank';link.rel='noopener noreferrer';
   link.href=state==='locked'?'https://hongguoduanju.com/download':url;
-  link.textContent=state==='locked'?'官方 App ↗':'官方播放器 ↗';
+  link.textContent=state==='locked'?'官方 App ↗':n===1&&state==='open'?'觀看第 1 集 ↗':'至官方播放器選集 ↗';
   if(state!=='locked')link.addEventListener('click',()=>{const history=store('official_history').filter(x=>x!==item.id);save('official_history',[item.id,...history].slice(0,30));});
   row.append(label);row.append(link);list.append(row);
   if(state==='locked')providerButtons.set(n,row);
  }
- if(item.webAvailability?.checkedOn)note.textContent+=' 查核日期：'+item.webAvailability.checkedOn+'。';
+ if(item.webAvailability?.checkedOn)note.textContent+=' 網頁查核：'+item.webAvailability.checkedOn+'。';
+ if(item.sdkCatalog?.episodeCount===item.episodeCount)note.textContent+=' SDK 劇集目錄查核：'+item.sdkCatalog.checkedOn+'（'+item.sdkCatalog.episodeCount+' 集；非播放授權）。';
  status('');if(!providerButtons.size)return;
  // Only an explicitly configured, independently authorized public catalog can provide an alternate source.
  try{
