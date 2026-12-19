@@ -19,3 +19,5 @@ Worker. No secret should be embedded in static assets.
 ## Authorized protected playback boundary
 
 `playback/license_provider.go` contains a Go interface for authorized DRM license acquisition. The dispatcher returns native playback for clear media, browser DRM/license-required for protected authorized media, and unavailable for denied or unknown protection. The placeholder returns an explicit configuration error. Implement the provider only against a service approved for licensing the media, using the browser-generated opaque challenge and opaque license response. No raw key hook, private upstream resolver or production playback integration is included. Run `go test ./playback` for the synthetic unit tests.
+
+The interface accepts a normalized `PlaybackModel` and the browser CDM's opaque challenge: `AcquireLicense(context.Context, PlaybackModel, []byte) (*LicenseResponse, error)`. `RequestLicense` passes the model through unchanged only for authorized, protected media. This is an independent model, not the upstream SDK's private playback model; the response remains an opaque DRM license.
