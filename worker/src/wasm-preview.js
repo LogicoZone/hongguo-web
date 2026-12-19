@@ -1,7 +1,6 @@
-// Hosted preview: synthetic runtime check, plus temporary authenticated live test.
+// Hosted preview: synthetic metadata only, no upstream network traffic.
 // Existing catalog routes remain available; preview cannot serve actual SDK content.
 import production from './index.js';
-import {liveProbe} from './wasm-live-check.js';
 import '../wasm/wasm_exec.js';
 import wasmModule from '../wasm/openhongguo.wasm';
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -19,7 +18,6 @@ async function sdk(){
 }
 export default {async fetch(request,env,ctx){
   const path=new URL(request.url).pathname;
-  if(path==='/api/wasm-live-check')return liveProbe(request,sdk);
   if(path!=='/api/wasm-preview')return production.fetch(request,env,ctx);
   if(request.method!=='GET')return json({error:'Method not allowed'},405);
   if(running)return json({error:'Probe busy'},429);
