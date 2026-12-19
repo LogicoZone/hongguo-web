@@ -1,12 +1,13 @@
 // This isolated diagnostic requests only publicly listed catalog metadata.
 // It also checks only the first, web-unlocked episode's playback metadata.
-// No media URLs, key material, licenses or media bytes are accessed or logged.
+// Only URL shape is checked on a clear response; URL values, keys, licenses and media bytes are never logged.
 package main
 
 import (
  "context"
  "errors"
  "fmt"
+ "net/url"
  "os"
  "path/filepath"
  "time"
@@ -55,10 +56,28 @@ func main(){
    fmt.Println("PUBLIC_EPISODE_1=PROTECTED")
    return
   }
-  if err!=nil || pb==nil {fmt.Println("PUBLIC_EPISODE_1=UNAVAILABLE");return}
+  if err!=nil || pb==nil {
+   switch {
+   case errors.Is(err,sdk.ErrAnonymousLimited):fmt.Println("PUBLIC_EPISODE_1=ANONYMOUS_LIMITED")
+   case errors.Is(err,sdk.ErrAuthenticationRequired):fmt.Println("PUBLIC_EPISODE_1=AUTHENTICATION_REQUIRED")
+   case errors.Is(err,sdk.ErrChallengeRequired):fmt.Println("PUBLIC_EPISODE_1=CHALLENGE_REQUIRED")
+   case errors.Is(err,sdk.ErrDeviceRejected):fmt.Println("PUBLIC_EPISODE_1=DEVICE_REJECTED")
+   case errors.Is(err,sdk.ErrRateLimited):fmt.Println("PUBLIC_EPISODE_1=RATE_LIMITED")
+   case errors.Is(err,context.DeadlineExceeded):fmt.Println("PUBLIC_EPISODE_1=TIMEOUT")
+   case err==nil:fmt.Println("PUBLIC_EPISODE_1=EMPTY_MODEL")
+   default:fmt.Println("PUBLIC_EPISODE_1=UPSTREAM_ERROR")
+   }
+   return
+  }
   for _,stream:=range pb.Streams {if stream.Protected {fmt.Println("PUBLIC_EPISODE_1=PROTECTED");return}}
   fmt.Printf("PUBLIC_EPISODE_1=CLEAR streams=%d\n",len(pb.Streams))
-  for _,stream:=range pb.Streams {fmt.Printf("codec=%q dimensions=%dx%d\n",stream.Codec,stream.Width,stream.Height)}
+  for _,stream:=range pb.Streams {
+   u,parseErr:=url.Parse(stream.URL)
+   // Only validate the response shape; never log the URL, token, or request material.
+   usable:=parseErr==nil&&u!=nil&&u.Scheme=="https"&&u.Host!=""&&u.User==nil
+   queryFree:=usable&&u.RawQuery==""&&u.Fragment==""
+   fmt.Printf("codec=%q dimensions=%dx%d https_url_present=%t query_free=%t\n",stream.Codec,stream.Width,stream.Height,usable,queryFree)
+  }
   return
  }
  fmt.Println("PUBLIC_EPISODE_1=NOT_LISTED")
