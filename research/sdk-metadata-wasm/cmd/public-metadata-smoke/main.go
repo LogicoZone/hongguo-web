@@ -25,7 +25,7 @@ func main(){
  if err!=nil {fmt.Println("PUBLIC_METADATA=CLIENT_ERROR");return}
  ctx,cancel:=context.WithTimeout(context.Background(),40*time.Second)
  defer cancel()
- page,err:=client.Search(ctx,"荣耀归来，这个保镖不好惹",sdk.SearchOptions{})
+ page,err:=client.ListEpisodes(ctx,"7697622096326708286",sdk.EpisodeOptions{})
  if err!=nil{
   // Report only the result category; don't log private request details.
   switch {
@@ -39,9 +39,10 @@ func main(){
   }
   return
  }
- fmt.Printf("PUBLIC_METADATA=PASS count=%d\n",len(page.Items))
- for i,item:=range page.Items {
-  if i>=3 {break}
-  fmt.Printf("title=%q episodes=%d\n",item.Title,item.EpisodeCount)
+ playable:=0
+ for _,ep:=range page.Items {if ep.Playable {playable++}}
+ fmt.Printf("PUBLIC_EPISODES=PASS count=%d sdk_playable_flag=%d\n",len(page.Items),playable)
+ for _,ep:=range page.Items {
+  switch ep.Number {case 1,5,6,51,100:fmt.Printf("episode=%d listed_playable=%t\n",ep.Number,ep.Playable)}
  }
 }
