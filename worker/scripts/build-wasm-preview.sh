@@ -11,9 +11,9 @@ export GOTOOLCHAIN=go1.23.12
 mkdir -p "$root/wasm"
 cd "$tmp/upstream"
 GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o "$root/wasm/openhongguo.wasm" ./bindings/node/wasm
-goroot="$(go env GOROOT)"
-shim="$goroot/misc/wasm/wasm_exec.js"
-if [[ ! -f "$shim" ]]; then shim="$goroot/lib/wasm/wasm_exec.js"; fi
+shim="$root/vendor/go1.23.12/wasm_exec.js"
+test "$(git hash-object "$shim")" = bc6f210242824c25b5ee619afa507767b6e587be
 cp "$shim" "$root/wasm/wasm_exec.js"
+echo "GO_WASM_SHIM_OK version=go1.23.12"
 test "$(wc -c < "$root/wasm/openhongguo.wasm")" -lt 67108864
 echo "WASM_BUILD_OK bytes=$(wc -c < "$root/wasm/openhongguo.wasm")"

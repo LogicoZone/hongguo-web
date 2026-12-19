@@ -1,0 +1,1 @@
+Unmodified Go runtime shim from https://github.com/golang/go/tree/go1.23.12/misc/wasm, vendored because downloaded Go toolchains may omit it. The build checks its Git blob hash against the official source. BSD license included.
