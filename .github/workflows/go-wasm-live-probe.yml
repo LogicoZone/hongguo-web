@@ -1,0 +1,62 @@
+name: Go WASM Live Metadata One-Shot (Local Workerd)
+on:
+  push:
+    branches: [experiment/go-wasm-live-probe]
+    paths:
+      - 'worker/experimental/src/go-wasm-live-probe.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: go-wasm-one-shot
+  cancel-in-progress: false
+jobs:
+  one-shot:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: beilunyang/openhongguo
+          ref: cac5dbc0e1150c0f93e309d8de68bb483f50f499
+          path: .upstream/openhongguo
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build unchanged Go SDK for WASM
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p worker/experimental/wasm
+          cd .upstream/openhongguo
+          GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o ../../worker/experimental/wasm/openhongguo.wasm ./bindings/node/wasm
+          cd ../..
+          cp "$(go env GOROOT)/misc/wasm/wasm_exec.js" worker/experimental/wasm/wasm_exec.js
+      - name: Run bounded metadata search in local workerd
+        shell: bash
+        run: |
+          set -euo pipefail
+          TOKEN=$(openssl rand -hex 24)
+          echo "::add-mask::$TOKEN"
+          cd worker
+          npm install --no-audit --no-fund
+          npx wrangler dev experimental/src/go-wasm-live-probe.js --local --ip 127.0.0.1 --port 8793 --compatibility-date 2026-12-01 --compatibility-flags nodejs_compat --var "PROBE_TOKEN:$TOKEN" > ../.upstream/live-wasm.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          cd ..
+          ready=0
+          for i in $(seq 1 40); do
+            status=$(curl --silent --max-time 2 -o /dev/null -w '%{http_code}' http://127.0.0.1:8793/ready || true)
+            if [ "$status" = "200" ]; then ready=1; break; fi
+            sleep 1
+          done
+          if [ "$ready" != "1" ]; then echo 'Local workerd unavailable'; exit 1; fi
+          curl --silent --show-error --fail --max-time 35 -X POST -H "X-Probe-Token: $TOKEN" http://127.0.0.1:8793/research-once -o .upstream/probe-result.json
+          node -e "const r=require('./.upstream/probe-result.json'); console.log('GO_WASM_LIVE_RESULT='+JSON.stringify(r)); if(r.transportCalls>2||r.playbackTested!==false||r.result!=='live_search_success')process.exit(1)"
