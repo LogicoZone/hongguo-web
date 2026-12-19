@@ -1,0 +1,57 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../src/index.js';
+const call=(path,env={},method='GET')=>worker.fetch(new Request('https://worker.invalid'+path,{method}),env);
+const json=async(path,env={})=>{const r=await call(path,env);assert.equal(r.status,200);return r.json();};
+
+test('unconfigured Worker exposes only fixtures and a public sample',async()=>{
+  assert.equal((await json('/health')).mode,'demo');
+  assert.equal((await json('/api/source')).mode,'demo');
+  const list=await json('/api/dramas');
+  assert.equal(list.demo,true);
+  assert.equal(list.items.length,3);
+  assert.equal((await json('/api/search?q=城市')).items.length,1);
+  assert.equal((await json('/api/dramas/demo-city')).episodes.length,2);
+  assert.equal((await json('/api/dramas/demo-city/episodes/1')).source,'public-sample-video');
+  assert.equal((await call('/api/dramas/demo-city/episodes/999')).status,404);
+  assert.equal((await call('/api/dramas',{},'POST')).status,405);
+  assert.equal((await call('/api/dramas',{},'OPTIONS')).status,204);
+  assert.equal((await json('/api/signing-test')).passed,true);
+  assert.equal((await json('/api/compat')).portableSm3.passed,true);
+});
+
+test('authorized catalog contract, no real network, no playback or token leakage',async(t)=>{
+  const env={CATALOG_API_BASE_URL:'https://catalog.invalid/v1',CATALOG_API_TOKEN:'fixture-token'};
+  const seen=[];
+  let failure=false;
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    const u=new URL(url);
+    assert.equal(u.origin,'https://catalog.invalid');
+    assert.equal(options.headers.Authorization,'Bearer fixture-token');
+    assert.equal(options.redirect,'error');
+    seen.push(u.pathname+u.search);
+    if(failure)return new Response('fixture-token',{status:502});
+    if(u.pathname==='/v1/dramas/123')return Response.json({id:'123',title:'Fixture',episodes:[{number:1,playbackUrl:'https://media.invalid/video'},null,{number:-1}],token:'fixture-token'});
+    return Response.json({items:[{id:'123',title:'Fixture',episodeCount:1,playbackUrl:'https://media.invalid/video',token:'fixture-token'},{id:'bad/id',title:'Invalid ID'}]});
+  });
+  assert.equal((await json('/api/source',env)).mode,'catalog-configured');
+  assert.equal((await json('/health',env)).mode,'catalog-configured');
+  const result=await json('/api/dramas',env);
+  assert.equal(result.demo,false);
+  assert.equal(result.items.length,1);
+  assert.equal(result.items[0].playbackAvailable,false);
+  assert.ok(!JSON.stringify(result).includes('fixture-token'));
+  assert.ok(!JSON.stringify(result).includes('media.invalid'));
+  assert.equal((await json('/api/search?q='+encodeURIComponent('短劇 A'),env)).items[0].id,'123');
+  const detail=await json('/api/dramas/123',env);
+  assert.deepEqual(detail.episodes,[{number:1}]);
+  assert.equal(detail.playbackAvailable,false);
+  assert.ok(!JSON.stringify(detail).includes('fixture-token'));
+  assert.equal((await call('/api/dramas/123/episodes/1',env)).status,404);
+  assert.deepEqual(seen,['/v1/dramas','/v1/search?q=%E7%9F%AD%E5%8A%87+A','/v1/dramas/123']);
+  failure=true;
+  const error=await call('/api/dramas',env);
+  assert.equal(error.status,502);
+  assert.ok(!(await error.text()).includes('fixture-token'));
+  assert.equal((await call('/api/dramas',{CATALOG_API_BASE_URL:'http://catalog.invalid'})).status,502);
+});

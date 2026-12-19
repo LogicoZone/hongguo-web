@@ -1,6 +1,6 @@
 # Hongguo Web — GitHub Pages + Cloudflare Workers PoC
 
-An **independent proof-of-concept scaffold** for testing a free static frontend and serverless JSON API. This is **not** a working Hongguo content client. All dramas and metadata are made-up demo entries; the video player uses an unrelated public test MP4. No unofficial Hongguo API, authentication emulation, scraping, DRM circumvention, or video rehosting is included.
+An **independent proof-of-concept scaffold** for testing a free static frontend and serverless JSON API. This is **not** a working Hongguo content client. By default, all dramas and metadata are made-up demo entries; the video player uses an unrelated public test MP4. No unofficial Hongguo API, authentication emulation, scraping, DRM circumvention, or video rehosting is included.
 
 ## Layout
 
@@ -21,6 +21,7 @@ Copy the deployed URL, e.g. `https://hongguo-web-api.YOUR_SUBDOMAIN.workers.dev`
 
 Verify:
 - `https://YOUR_WORKER/health`
+- `https://YOUR_WORKER/api/source`
 - `https://YOUR_WORKER/api/dramas`
 - `https://YOUR_WORKER/api/search?q=city`
 - `https://YOUR_WORKER/api/dramas/demo-city/episodes/1`
@@ -40,16 +41,23 @@ Expected site: `https://logicozone.github.io/hongguo-web/` (subject to Pages act
 | Method / path | Description |
 | --- | --- |
 | `GET /health` | Worker readiness, clearly labels demo mode |
-| `GET /api/dramas` | Demo list |
+| `GET /api/source` | Reports demo or configured catalog mode |
+| `GET /api/dramas` | Demo or configured catalog list |
 | `GET /api/search?q=...` | Demo search |
 | `GET /api/dramas/:id` | Demo details and episodes |
 | `GET /api/dramas/:id/episodes/:episode` | Public sample MP4 URL |
 
 `CORS` uses `*` solely for this read-only demo with no credentials. Restrict allowed origin and add suitable auth/rate limits before integrating sensitive APIs. The Worker does not proxy or cache video data.
 
+## Optional authorized JSON catalog
+
+The existing metadata adapter supports a provider you have permission to use. Configure `CATALOG_API_BASE_URL` (HTTPS) and optionally `CATALOG_API_TOKEN` as a Worker secret. See `docs/catalog-integration.md` for the expected JSON schema. No provider is enabled by default; catalog playback remains disabled. A configured provider that fails returns 502 rather than silently substituting the demo.
+
+Run the network-free contract tests with `node --test worker/test/catalog.test.js`.
+
 ## Next validation gates
 
-1. Confirm a **permitted, documented content API** and its access terms. Implement an adapter behind the above contract.
+1. Confirm a **permitted, documented content API** and its access terms. Configure the existing adapter and validate the live contract.
 2. Test request signatures and Cloudflare runtime compatibility using legitimate credentials where provided.
 3. Confirm whether embedding/direct playback of each source is authorized and browser-compatible. Do not treat technically accessible video as licensed.
 4. Validate playback on Safari iPhone and desktop browsers. Keep unsupported/DRM-only playback disabled until licensed playback exists.

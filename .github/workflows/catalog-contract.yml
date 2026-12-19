@@ -1,0 +1,22 @@
+name: Production Catalog Contract (Offline)
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'worker/src/**'
+      - 'worker/test/**'
+      - 'worker/wrangler.jsonc'
+      - '.github/workflows/catalog-contract.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test worker/test/catalog.test.js
+      - run: node --check frontend/js/app.js

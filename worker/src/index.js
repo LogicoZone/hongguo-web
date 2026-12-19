@@ -1,6 +1,6 @@
 import {runSigningTest} from './signing-test.js';
 import {sm3,hex} from './sm3.js';
-import { createHash, getHashes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Accept','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const drama=[
  {id:'demo-city',title:'城市微光（示範）',description:'用來測試搜尋、選集、收藏及播放流程的虛構作品。',genre:'現代',episodes:[{number:1},{number:2}]},
@@ -28,17 +28,18 @@ async function catalogFetch(env,path,query={}){
  const prefix=endpoint.pathname.replace(/\/$/,'');
  endpoint.pathname=prefix+path;
  for(const [k,v]of Object.entries(query))if(v!==undefined)endpoint.searchParams.set(k,String(v));
- const opts={headers:{Accept:'application/json'}};
+ const opts={headers:{Accept:'application/json'},redirect:'error'};
  if(env.CATALOG_API_TOKEN)opts.headers.Authorization='Bearer '+env.CATALOG_API_TOKEN;
  const response=await fetch(endpoint.toString(),opts);
  if(!response.ok)throw new Error('Catalog API returned HTTP '+response.status);
+ if(!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')||''))throw new Error('Catalog API must return JSON');
  const body=await response.json();
  return body;
 }
 function normalizeList(body){
  if(!body||!Array.isArray(body.items))throw new Error('Catalog API response must include an items array');
- return {demo:false,items:body.items.slice(0,100).filter(x=>x&&typeof x.id==='string'&&typeof x.title==='string').map(x=>({
-  id:x.id.slice(0,150),title:x.title.slice(0,250),
+ return {demo:false,items:body.items.slice(0,100).filter(x=>x&&typeof x.id==='string'&&/^[a-zA-Z0-9_-]{1,150}$/.test(x.id)&&typeof x.title==='string'&&x.title.trim()).map(x=>({
+  id:x.id,title:x.title.slice(0,250),playbackAvailable:false,
   description:typeof x.description==='string'?x.description.slice(0,1500):'',
   genre:typeof x.genre==='string'?x.genre.slice(0,100):'',
   coverUrl:typeof x.coverUrl==='string'&&x.coverUrl.startsWith('https://')?x.coverUrl:undefined,
@@ -70,7 +71,7 @@ export default {async fetch(request,env){
   return json({runtime:'cloudflare-workers',nodeCrypto:true,hashes:checks,portableSm3:{available:true,selfTests:sm3Tests,passed:sm3Tests.every(x=>x.passed)},signingIntegration:'not-configured',note:'Pure-JS SM3 compatibility only; no upstream Hongguo requests are made.'});
  }
  if(path==='/health'||path==='/api/health')return json({ok:true,runtime:'cloudflare-workers',mode:catalogEnabled(env)?'catalog-configured':'demo',timestamp:new Date().toISOString()});
- if(path==='/api/source')return json({mode:everyinfraEnabled(env)?'everyinfra':catalogEnabled(env)?'catalog-configured':'demo',catalogConfigured:catalogEnabled(env),note:'EveryInfra is an optional metered third-party metadata provider. No video playback is included.'});
+ if(path==='/api/source')return json({mode:catalogEnabled(env)?'catalog-configured':'demo',catalogConfigured:catalogEnabled(env),demo:!catalogEnabled(env),playbackAvailable:!catalogEnabled(env),note:catalogEnabled(env)?'Configured metadata provider; no video playback is included.':'Synthetic catalog and public sample video only.'});
 
  if(catalogEnabled(env)&&(path==='/api/dramas'||path==='/api/search')){
   try{
@@ -79,7 +80,7 @@ export default {async fetch(request,env){
     return json(normalizeList(await catalogFetch(env,'/search',{q})));
    }
    return json(normalizeList(await catalogFetch(env,'/dramas')));
-  }catch(error){return json({error:'Catalog unavailable',detail:String(error.message).slice(0,160),mode:'catalog-configured'},502);}
+  }catch(error){return json({error:'Catalog unavailable',mode:'catalog-configured'},502);}
  }
 
  if(path==='/api/dramas')return json({demo:true,items:drama.map(({episodes,...x})=>({...x,episodeCount:episodes.length}))});
@@ -89,9 +90,9 @@ export default {async fetch(request,env){
   if(!detailMatch)return json({error:'Playback unavailable until authorized source is configured'},404);
   try{
    const detail=await catalogFetch(env,'/dramas/'+encodeURIComponent(detailMatch[1]));
-   if(!detail||typeof detail.id!=='string'||typeof detail.title!=='string'||!Array.isArray(detail.episodes))throw new Error('Invalid drama detail response');
-   return json({demo:false,id:detail.id,title:detail.title,description:typeof detail.description==='string'?detail.description:'',genre:typeof detail.genre==='string'?detail.genre:'',episodes:detail.episodes.slice(0,500).filter(e=>Number.isInteger(e.number)&&e.number>0).map(e=>({number:e.number}))});
-  }catch(error){return json({error:'Catalog detail unavailable',detail:String(error.message).slice(0,160)},502);}
+   if(!detail||detail.id!==detailMatch[1]||typeof detail.title!=='string'||!detail.title.trim()||!Array.isArray(detail.episodes))throw new Error('Invalid drama detail response');
+   return json({demo:false,id:detail.id,title:detail.title.slice(0,250),description:typeof detail.description==='string'?detail.description.slice(0,1500):'',genre:typeof detail.genre==='string'?detail.genre.slice(0,100):'',playbackAvailable:false,episodes:detail.episodes.slice(0,500).filter(e=>e&&Number.isSafeInteger(e.number)&&e.number>0).map(e=>({number:e.number}))});
+  }catch(error){return json({error:'Catalog detail unavailable',mode:'catalog-configured'},502);}
  }
  const match=path.match(/^\/api\/dramas\/([a-z0-9-]+)(?:\/episodes\/(\d+))?$/);if(match){const item=drama.find(x=>x.id===match[1]);if(!item)return json({error:'Not found'},404);if(match[2]){const n=Number(match[2]);if(!item.episodes.some(e=>e.number===n))return json({error:'Episode not found'},404);return json({demo:true,id:item.id,episode:n,playbackUrl:SAMPLE_VIDEO,source:'public-sample-video'});}return json({...item,demo:true});}
  return json({error:'Not found',available:['/health','/api/dramas','/api/search?q=','/api/dramas/demo-city','/api/dramas/demo-city/episodes/1']},404);
