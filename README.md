@@ -10,6 +10,8 @@ An **independent proof-of-concept scaffold** for testing a free static frontend 
 
 ## 1. Deploy API (free Cloudflare Workers plan)
 
+For this repository, Cloudflare's existing GitHub integration deploys pushes to main automatically. The following manual commands are only for a new, unconnected deployment.
+
 ```sh
 cd worker
 npm install
@@ -45,13 +47,13 @@ Expected site: `https://logicozone.github.io/hongguo-web/` (subject to Pages act
 | `GET /api/dramas` | Demo or configured catalog list |
 | `GET /api/search?q=...` | Demo search |
 | `GET /api/dramas/:id` | Demo details and episodes |
-| `GET /api/dramas/:id/episodes/:episode` | Public sample MP4 URL |
+| `GET /api/dramas/:id/episodes/:episode` | Demo sample MP4 or explicitly authorized public MP4 |
 
 `CORS` uses `*` solely for this read-only demo with no credentials. Restrict allowed origin and add suitable auth/rate limits before integrating sensitive APIs. The Worker does not proxy or cache video data.
 
 ## Optional authorized JSON catalog
 
-The existing metadata adapter supports a provider you have permission to use. Configure `CATALOG_API_BASE_URL` (HTTPS) and optionally `CATALOG_API_TOKEN` as a Worker secret. See `docs/catalog-integration.md` for the expected JSON schema. No provider is enabled by default; catalog playback remains disabled. A configured provider that fails returns 502 rather than silently substituting the demo.
+The existing metadata adapter supports a provider you have permission to use. Configure `CATALOG_API_BASE_URL` (HTTPS) and optionally `CATALOG_API_TOKEN` as a Worker secret. See `docs/catalog-integration.md` for the expected JSON schema. No provider is enabled by default; catalog playback remains disabled unless explicitly configured. Optional anonymous public MP4 playback uses `CATALOG_PUBLIC_PLAYBACK_ENABLED=true` and exact HTTPS origins in `CATALOG_PLAYBACK_ORIGINS`. No proxy, credential forwarding, private streams, or DRM bypass. A configured provider that fails returns 502 rather than silently substituting the demo.
 
 Run the network-free contract tests with `node --test worker/test/catalog.test.js`.
 

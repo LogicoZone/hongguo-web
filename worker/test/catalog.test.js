@@ -65,3 +65,43 @@ test('authorized catalog detail preserves 784 episodes and reports oversized lis
   size=2001;const bounded=await json('/api/dramas/long-series',env);
   assert.equal(bounded.episodeCount,2001);assert.equal(bounded.episodes.length,2000);assert.equal(bounded.episodesTruncated,true);
 });
+
+test('explicitly opted-in public playback only exposes an allowlisted, anonymous MP4',async(t)=>{
+ const env={CATALOG_API_BASE_URL:'https://catalog.invalid/v1',CATALOG_API_TOKEN:'private-token',CATALOG_PUBLIC_PLAYBACK_ENABLED:'true',CATALOG_PLAYBACK_ORIGINS:'https://media.invalid'};
+ const valid={id:'123',episode:1,public:true,mediaType:'video/mp4',playbackUrl:'https://media.invalid/sample.mp4',secret:'private-token'};
+ let payload=valid,status=200,requests=[];
+ t.mock.method(globalThis,'fetch',async(url,opts)=>{
+  const u=new URL(url);requests.push(u.pathname);
+  assert.equal(u.origin,'https://catalog.invalid');assert.equal(opts.redirect,'error');
+  if(u.pathname.includes('/episodes/')){
+   assert.equal(opts.headers.Authorization,undefined);
+   return Response.json(payload,{status});
+  }
+  assert.equal(opts.headers.Authorization,'Bearer private-token');
+  if(u.pathname==='/v1/dramas/123')return Response.json({id:'123',title:'Fixture',episodes:[{number:1,playbackAvailable:true},{number:2,playbackAvailable:false}]});
+  return Response.json({items:[{id:'123',title:'Fixture',playbackAvailable:true}]});
+ });
+ const source=await json('/api/source',env);assert.equal(source.playbackAvailable,true);assert.equal(source.publicPlaybackConfigured,true);
+ assert.equal((await json('/api/dramas',env)).items[0].playbackAvailable,true);
+ const detail=await json('/api/dramas/123',env);assert.equal(detail.playbackAvailable,true);
+ assert.deepEqual(detail.episodes,[{number:1,playbackAvailable:true},{number:2,playbackAvailable:false}]);
+ const play=await json('/api/dramas/123/episodes/1',env);
+ assert.deepEqual(play,{demo:false,id:'123',episode:1,playbackUrl:'https://media.invalid/sample.mp4',mediaType:'video/mp4',source:'authorized-public-catalog'});
+ for(const bad of [
+  {public:false},{public:undefined},{id:'other'},{episode:2},{mediaType:'application/vnd.apple.mpegurl'},
+  {playbackUrl:'http://media.invalid/a.mp4'},{playbackUrl:'https://other.invalid/a.mp4'},
+  {playbackUrl:'https://media.invalid.evil.invalid/a.mp4'},{playbackUrl:'https://user:pass@media.invalid/a.mp4'},
+  {playbackUrl:'https://media.invalid/a.mp4?token=secret'},{playbackUrl:'https://media.invalid/a.mp4#fragment'}
+ ]){
+  payload={...valid,...bad};const res=await call('/api/dramas/123/episodes/1',env);
+  assert.equal(res.status,502);assert.deepEqual(await res.json(),{error:'Public playback unavailable'});
+ }
+ for(const denial of [401,403,404,410]){status=denial;const res=await call('/api/dramas/123/episodes/1',env);assert.equal(res.status,404);}
+ const before=requests.length;
+ for(const badEnv of [{...env,CATALOG_PUBLIC_PLAYBACK_ENABLED:'false'},{...env,CATALOG_PLAYBACK_ORIGINS:''},{...env,CATALOG_PLAYBACK_ORIGINS:'https://media.invalid/path'},{...env,CATALOG_PLAYBACK_ORIGINS:'http://media.invalid'}]){
+  assert.equal((await call('/api/dramas/123/episodes/1',badEnv)).status,404);
+  assert.equal((await json('/api/source',badEnv)).publicPlaybackConfigured,false);
+ }
+ assert.equal((await call('/api/dramas/123/episodes/0',env)).status,404);
+ assert.equal(requests.length,before);
+});

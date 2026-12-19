@@ -37,6 +37,6 @@ if(source.demo){
 } else {
   // Do not automatically invoke a configured provider: it may be metered.
   assert.equal(source.mode,'catalog-configured');
-  assert.equal(source.playbackAvailable,false);
+  assert.equal(source.playbackAvailable,source.publicPlaybackConfigured??false);
 }
 console.log('LIVE_WORKER_CONTRACT=PASS',source.mode);

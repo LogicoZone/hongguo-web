@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'worker/src/**'
+      - 'frontend/js/**'
       - 'worker/test/**'
       - 'worker/wrangler.jsonc'
       - '.github/workflows/catalog-contract.yml'
@@ -18,5 +19,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test worker/test/catalog.test.js
+      - run: node --test worker/test/catalog.test.js worker/test/frontend-playback.test.js
       - run: node --check frontend/js/app.js

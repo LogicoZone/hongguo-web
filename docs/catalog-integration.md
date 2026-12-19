@@ -43,9 +43,36 @@ Details JSON:
 }
 ```
 
-The Worker restricts returned fields and **does not expose upstream credentials or video URLs**. Playback in catalog mode intentionally returns 404 until a separate authorized playback contract is designed.
+The Worker restricts metadata fields and never exposes upstream credentials or incidental video URLs. Playback in catalog mode returns 404 by default.
 
 Without `CATALOG_API_BASE_URL`, existing **three demo dramas** and public sample-video playback continue working.
+
+## Optional public MP4 playback
+
+Enable only when the provider and rights holder authorize public browser embedding. This does not enable unofficial Hongguo playback or support protected media.
+
+In addition to the catalog variables, configure:
+
+- `CATALOG_PUBLIC_PLAYBACK_ENABLED`: exactly `true`.
+- `CATALOG_PLAYBACK_ORIGINS`: comma-separated exact HTTPS origins (e.g. `https://media.example.com`), without paths or queries.
+
+List items may include `playbackAvailable: true`. Detail responses must mark each publicly playable episode explicitly:
+
+```json
+{"id":"series-123","title":"Example","episodes":[{"number":1,"playbackAvailable":true},{"number":2,"playbackAvailable":false}]}
+```
+
+The provider must expose **anonymous** `GET /dramas/:id/episodes/:episode` with:
+
+```json
+{"id":"series-123","episode":1,"public":true,"mediaType":"video/mp4","playbackUrl":"https://media.example.com/sample.mp4"}
+```
+
+The media URL must be HTTPS on an explicitly configured origin, with no embedded credentials, query string or fragment. The endpoint is intentionally called **without** the metadata API token. The response must identify the exact requested drama and episode. The Worker returns a direct URL, never proxies video bytes, follows provider redirects, decrypts media, or exposes provider secrets. Ensure the media server permits public browser playback, including range requests and any required cross-origin settings. Signed/private playback, HLS, and DRM are outside this contract.
+
+The frontend disables individual unavailable episodes, records history only after playback starts, and reports playback errors. If the provider denies access, the Worker stops and returns an unavailable response rather than falling back to another source.
+
+No provider is configured in production by default.
 
 ### Tests
 
@@ -61,7 +88,7 @@ Without `CATALOG_API_BASE_URL`, existing **three demo dramas** and public sample
 2. Confirm Worker can reach the provider and the response matches the contracts above.
 3. Only then set the Worker environment variable and secret.
 4. Test full flows on GitHub Pages.
-5. Keep video playback disabled for catalog content until the owner supplies a licensed, browser-compatible playback mechanism.
+5. Enable public MP4 playback only after confirming the provider's permission and matching the playback contract above.
 
 References:
 - https://github.com/sunnysky123/hongguo-web
