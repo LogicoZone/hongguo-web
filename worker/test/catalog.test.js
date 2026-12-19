@@ -105,3 +105,20 @@ test('explicitly opted-in public playback only exposes an allowlisted, anonymous
  assert.equal((await call('/api/dramas/123/episodes/0',env)).status,404);
  assert.equal(requests.length,before);
 });
+
+test('official directory has fixed public links, searchable without upstream calls',async(t)=>{
+ t.mock.method(globalThis,'fetch',async()=>{throw Error('Unexpected upstream call');});
+ const source=await json('/api/source');assert.equal(source.officialLinksAvailable,true);
+ const data=await json('/api/official');
+ assert.equal(data.mode,'official-links');assert.equal(data.curated,true);assert.equal(data.items.length,6);
+ for(const item of data.items){
+  assert.equal(item.officialUrl,'https://hongguoduanju.com/player/'+item.id);
+  assert.match(item.id,/^\d+$/);assert.ok(item.title);assert.equal(item.playbackUrl,undefined);
+ }
+ const traditional=await json('/api/official?q='+encodeURIComponent('網戀'));
+ assert.equal(traditional.items.length,1);assert.equal(traditional.items[0].id,'7707277644429020222');
+ assert.equal((await json('/api/official?q='+encodeURIComponent('逐鸾'))).items.length,1);
+ assert.equal((await json('/api/official?q=missing')).items.length,0);
+ assert.equal((await json('/api/official',{CATALOG_API_BASE_URL:'https://catalog.invalid'})).items.length,6);
+ assert.equal((await call('/api/official',{},'POST')).status,405);
+});

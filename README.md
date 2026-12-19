@@ -1,6 +1,6 @@
 # Hongguo Web — GitHub Pages + Cloudflare Workers PoC
 
-An **independent proof-of-concept scaffold** for testing a free static frontend and serverless JSON API. This is **not** a working Hongguo content client. By default, all dramas and metadata are made-up demo entries; the video player uses an unrelated public test MP4. No unofficial Hongguo API, authentication emulation, scraping, DRM circumvention, or video rehosting is included.
+An **independent proof-of-concept scaffold** for testing a free static frontend and serverless JSON API. This is **not** an embedded Hongguo content client. The landing page is a small curated directory of public Hongguo links; the separate catalog defaults to made-up demo entries and its local player uses an unrelated public test MP4. No unofficial Hongguo API, authentication emulation, scraping, DRM circumvention, or video rehosting is included.
 
 ## Layout
 
@@ -44,12 +44,17 @@ Expected site: `https://logicozone.github.io/hongguo-web/` (subject to Pages act
 | --- | --- |
 | `GET /health` | Worker readiness, clearly labels demo mode |
 | `GET /api/source` | Reports demo or configured catalog mode |
+| `GET /api/official?q=...` | Curated official player links; optional local keyword filter |
 | `GET /api/dramas` | Demo or configured catalog list |
 | `GET /api/search?q=...` | Demo search |
 | `GET /api/dramas/:id` | Demo details and episodes |
 | `GET /api/dramas/:id/episodes/:episode` | Demo sample MP4 or explicitly authorized public MP4 |
 
 `CORS` uses `*` solely for this read-only demo with no credentials. Restrict allowed origin and add suitable auth/rate limits before integrating sensitive APIs. The Worker does not proxy or cache video data.
+
+## Official link directory
+
+The landing page calls `/api/official`, a small, hand-maintained directory of official Hongguo player links. It does not scrape or synchronize a live catalog. The viewer navigates to the actual official website in a new tab, where episode selection, sign-in, and restrictions remain under Hongguo's control. Favorites and link-opening history are stored separately from the demo or authorized catalog. The latter remains available under 資料目錄. No claims are made that every episode is free or unlocked.
 
 ## Optional authorized JSON catalog
 

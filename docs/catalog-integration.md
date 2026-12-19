@@ -94,3 +94,7 @@ References:
 - https://github.com/sunnysky123/hongguo-web
 - https://github.com/beilunyang/openhongguo
 - https://github.com/kyrqon/hongguo-web
+
+## Official links alternative
+
+`GET /api/official?q=...` serves six manually verified public page links from `worker/src/official-links.js`. Results are static until that file is updated, not a live catalog; counts are snapshots. Navigation opens the actual official player, not an embedded copy, and does not expose media URLs or call private endpoints. This route is independent of the optional catalog configuration.

@@ -1,3 +1,4 @@
+import {listOfficialLinks} from './official-links.js';
 import {runSigningTest} from './signing-test.js';
 import {sm3,hex} from './sm3.js';
 import { createHash } from 'node:crypto';
@@ -70,6 +71,7 @@ export default {async fetch(request,env){
  const url=new URL(request.url),path=url.pathname;
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
  if(request.method!=='GET')return json({error:'Method not allowed'},405);
+ if(path==='/api/official')return json(listOfficialLinks(url.searchParams.get('q')||''));
  if(path==='/api/signing-test')return json(runSigningTest());
  if(path==='/api/compat'){
   const checks={};
@@ -89,7 +91,7 @@ export default {async fetch(request,env){
   return json({runtime:'cloudflare-workers',nodeCrypto:true,hashes:checks,portableSm3:{available:true,selfTests:sm3Tests,passed:sm3Tests.every(x=>x.passed)},signingIntegration:'not-configured',note:'Pure-JS SM3 compatibility only; no upstream Hongguo requests are made.'});
  }
  if(path==='/health'||path==='/api/health')return json({ok:true,runtime:'cloudflare-workers',mode:catalogEnabled(env)?'catalog-configured':'demo',timestamp:new Date().toISOString()});
- if(path==='/api/source')return json({mode:catalogEnabled(env)?'catalog-configured':'demo',catalogConfigured:catalogEnabled(env),publicPlaybackConfigured:playbackEnabled(env),demo:!catalogEnabled(env),playbackAvailable:!catalogEnabled(env)||playbackEnabled(env),note:catalogEnabled(env)?(playbackEnabled(env)?'Configured catalog with opt-in public MP4 playback.':'Configured metadata provider; no video playback is included.'):'Synthetic catalog and public sample video only.'});
+ if(path==='/api/source')return json({mode:catalogEnabled(env)?'catalog-configured':'demo',catalogConfigured:catalogEnabled(env),publicPlaybackConfigured:playbackEnabled(env),officialLinksAvailable:true,demo:!catalogEnabled(env),playbackAvailable:!catalogEnabled(env)||playbackEnabled(env),note:catalogEnabled(env)?(playbackEnabled(env)?'Configured catalog with opt-in public MP4 playback.':'Configured metadata provider; no video playback is included.'):'Synthetic catalog and public sample video only.'});
 
  if(catalogEnabled(env)&&(path==='/api/dramas'||path==='/api/search')){
   try{
