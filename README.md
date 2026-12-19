@@ -62,4 +62,4 @@ Run the network-free contract tests with `node --test worker/test/catalog.test.j
 3. Confirm whether embedding/direct playback of each source is authorized and browser-compatible. Do not treat technically accessible video as licensed.
 4. Validate playback on Safari iPhone and desktop browsers. Keep unsupported/DRM-only playback disabled until licensed playback exists.
 
-No Cloudflare credentials or secrets are committed to the repo. No automatic Worker deploy is configured because it would need Cloudflare account credentials. Set them up separately if desired.
+No Cloudflare credentials or secrets are committed to the repo. The existing Cloudflare Worker uses Cloudflare's native GitHub integration for automatic deployment from main. GitHub Actions only validates the deployed API; it does not need Cloudflare credentials. To run the read-only smoke check locally, use `node scripts/check-live-worker.mjs`. It avoids invoking a potentially metered configured catalog.
