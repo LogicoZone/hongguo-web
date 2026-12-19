@@ -1,9 +1,6 @@
 name: Go WASM Live Metadata One-Shot (Local Workerd)
 on:
-  push:
-    branches: [experiment/go-wasm-live-probe]
-    paths:
-      - 'worker/experimental/src/go-wasm-live-probe.js'
+  # Manual-only after the one-shot research result; never auto-probe upstream.
   workflow_dispatch:
 permissions:
   contents: read
