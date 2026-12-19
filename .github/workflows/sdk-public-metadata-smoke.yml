@@ -23,5 +23,5 @@ jobs:
           cache: false
       - name: Install pinned SDK
         run: go get github.com/beilunyang/openhongguo@cac5dbc0e1150c0f93e309d8de68bb483f50f499
-      - name: Single public episode metadata request
+      - name: Public episode list and episode 1 protection metadata
         run: go run ./cmd/public-metadata-smoke

@@ -1,5 +1,6 @@
 // This isolated diagnostic requests only publicly listed catalog metadata.
-// It makes no playback, license, content-key or media-download requests.
+// It also checks only the first, web-unlocked episode's playback metadata.
+// No media URLs, key material, licenses or media bytes are accessed or logged.
 package main
 
 import (
@@ -45,4 +46,20 @@ func main(){
  for _,ep:=range page.Items {
   switch ep.Number {case 1,5,6,51,100:fmt.Printf("episode=%d listed_playable=%t\n",ep.Number,ep.Playable)}
  }
+ // Episode 1 is the only playback model checked, because it is known to be
+ // available on the official public web player.
+ for _,ep:=range page.Items {
+  if ep.Number!=1 || !ep.Playable {continue}
+  pb,err:=client.ResolvePlayback(ctx,ep.ID,sdk.PlaybackOptions{})
+  if errors.Is(err,sdk.ErrDRMProtected) || (pb!=nil&&pb.Protected) {
+   fmt.Println("PUBLIC_EPISODE_1=PROTECTED")
+   return
+  }
+  if err!=nil || pb==nil {fmt.Println("PUBLIC_EPISODE_1=UNAVAILABLE");return}
+  for _,stream:=range pb.Streams {if stream.Protected {fmt.Println("PUBLIC_EPISODE_1=PROTECTED");return}}
+  fmt.Printf("PUBLIC_EPISODE_1=CLEAR streams=%d\n",len(pb.Streams))
+  for _,stream:=range pb.Streams {fmt.Printf("codec=%q dimensions=%dx%d\n",stream.Codec,stream.Width,stream.Height)}
+  return
+ }
+ fmt.Println("PUBLIC_EPISODE_1=NOT_LISTED")
 }
