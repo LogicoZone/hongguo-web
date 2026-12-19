@@ -1,0 +1,30 @@
+name: Hosted WASM Bundle Dry Run
+on:
+  push:
+    branches: [wasm-hosted-preview]
+    paths:
+      - 'worker/src/wasm-preview.js'
+      - 'worker/scripts/build-wasm-preview.sh'
+      - 'worker/wrangler.jsonc'
+      - '.github/workflows/hosted-wasm-bundle.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.12'
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate exact Worker bundle without credentials
+        working-directory: worker
+        run: |
+          npm install --no-audit --no-fund
+          npx wrangler deploy --dry-run --outdir dist
