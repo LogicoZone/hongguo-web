@@ -9,5 +9,6 @@
   "preview_urls": true,
   "build": {
     "command": "bash scripts/build-wasm-preview.sh"
-  }
+  },
+  "previews": {}
 }
