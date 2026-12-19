@@ -1,0 +1,36 @@
+name: Browser clear-video playback integration
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'scripts/test-clear-playback-browser.cjs'
+      - '.github/workflows/clear-playback-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare pinned FFmpeg core and browser driver
+        run: |
+          mkdir -p /tmp/hg-clear-core
+          curl --fail --silent --show-error --retry 2 https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.js -o /tmp/hg-clear-core/ffmpeg-core.js
+          curl --fail --silent --show-error --retry 2 https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.wasm -o /tmp/hg-clear-core/ffmpeg-core.wasm
+          printf '%s\n' '67a48f11645f85439f3fde4f2119042c16b374b910206b7a7a24f342e28dcae3  /tmp/hg-clear-core/ffmpeg-core.js' '9f57947a5bd530d8f00c5b3f2cb2a3492faa7e5d823315342d6a8656d0a6b7b7  /tmp/hg-clear-core/ffmpeg-core.wasm' | sha256sum -c -
+          npm install --no-save --no-package-lock playwright@1.56.1
+      - name: Test actual browser conversion with synthetic media
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory frontend > /tmp/hg-clear-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for attempt in {1..15}; do
+            if curl -fsS http://127.0.0.1:8765/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/test-clear-playback-browser.cjs
