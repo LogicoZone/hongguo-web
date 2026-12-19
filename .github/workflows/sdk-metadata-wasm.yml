@@ -31,6 +31,11 @@ jobs:
           test -s browser/wasm_exec.js
           cp "$(go list -m -f '{{.Dir}}' github.com/beilunyang/openhongguo)/LICENSE" browser/LICENSE.openhongguo
           cp "$root/LICENSE" browser/LICENSE.go
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install test-only browser driver
+        run: npm install --no-save --no-package-lock playwright@1.56.1
       - name: Run browser fixture
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory browser > /tmp/sdk-wasm-server.log 2>&1 &
@@ -40,9 +45,7 @@ jobs:
             if curl -fsS http://127.0.0.1:8765/ >/dev/null; then break; fi
             sleep 1
           done
-          google-chrome --headless --no-sandbox --disable-gpu --virtual-time-budget=15000 --dump-dom http://127.0.0.1:8765/ > /tmp/sdk-wasm-result.html
-          cat /tmp/sdk-wasm-result.html
-          grep -q 'WASM_METADATA_BROWSER=PASS' /tmp/sdk-wasm-result.html
+          node browser-runner.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: sdk-metadata-browser-lab
