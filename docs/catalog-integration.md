@@ -97,4 +97,6 @@ References:
 
 ## Official links alternative
 
-`GET /api/official?q=...` serves six manually verified public page links from `worker/src/official-links.js`. Results are static until that file is updated, not a live catalog; counts are snapshots. Navigation opens the actual official player, not an embedded copy, and does not expose media URLs or call private endpoints. This route is independent of the optional catalog configuration.
+`GET /api/official?q=...` serves seven manually verified public page links from `worker/src/official-links.js`. Results are static until that file is updated, not a live catalog; counts are snapshots. Navigation opens the actual official player, not an embedded copy, and does not expose media URLs or call private endpoints. This route is independent of the optional catalog configuration.
+
+The `webAvailability` property on selected curated entries is a dated manual snapshot of observed web availability (`open` and `locked` arrays of inclusive episode-number ranges). Missing ranges mean unknown. `選集` routes confirmed locks to the official download page; it can additionally offer the existing anonymous public MP4 contract only when explicitly configured for an independently authorized provider whose series ID and episode match exactly. There is no automatic fallback to a private source, no episode-specific official deep links, and no FFmpeg conversion of protected media.

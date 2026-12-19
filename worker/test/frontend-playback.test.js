@@ -67,3 +67,38 @@ test('official landing page offers only validated external links, favorites and 
  document.querySelector('#query').value='網戀';await els.get('#searchForm').emit('submit');await tick();
  assert.ok(calls.includes('/api/official?q='+encodeURIComponent('網戀')));
 });
+
+
+test('official episode selection routes observed locks to app and only offers explicitly public catalog playback',async()=>{
+ const els=new Map(),storage=new Map(),calls=[];
+ const document={querySelector(s){if(!els.has(s))els.set(s,new Element());return els.get(s);},createElement(){return new Element();}};
+ const localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+ const id='7697622096326708286';
+ const item={id,title:'Fixture',episodeCount:100,officialUrl:'https://hongguoduanju.com/player/'+id,webAvailability:{checkedOn:'2026-12-18',open:[[1,5]],locked:[[6,60],[91,100]]}};
+ let configured=false;
+ const api=async path=>{
+  calls.push(path);
+  if(path==='/api/official')return {items:[item]};
+  if(path==='/api/source')return {publicPlaybackConfigured:configured};
+  if(path==='/api/dramas/'+id)return {id,demo:false,playbackAvailable:true,episodes:[{number:51,playbackAvailable:true},{number:100,playbackAvailable:false}]};
+  if(path==='/api/dramas/'+id+'/episodes/51')return {id,demo:false,episode:51,playbackUrl:'https://media.invalid/fixture.mp4'};
+  throw Error('Unexpected '+path);
+ };
+ vm.runInNewContext(source,{document,localStorage,api,URL});
+ await tick();
+ const select=()=>els.get('#grid').children[0].children[2].children[2].emit('click');
+ await select();await tick();
+ const rows=els.get('#episodes').children;
+ assert.equal(rows[0].children[1].href,item.officialUrl);
+ assert.equal(rows[50].children[1].href,'https://hongguoduanju.com/download');
+ assert.equal(rows[99].children[1].href,'https://hongguoduanju.com/download');
+ assert.match(rows[69].children[0].textContent,/未查核/);
+ assert.equal(rows[50].children.length,2);assert.ok(!calls.includes('/api/dramas/'+id));
+ assert.equal(els.get('#player').hidden,true);
+ await els.get('#close').emit('click');await tick();
+ configured=true;await select();await tick();
+ const authorized=els.get('#episodes').children;
+ assert.equal(authorized[50].children.length,3);assert.equal(authorized[99].children.length,2);
+ await authorized[50].children[2].emit('click');assert.equal(els.get('#player').hidden,false);
+ assert.equal(els.get('#player').src,'https://media.invalid/fixture.mp4');
+});

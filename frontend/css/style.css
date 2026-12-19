@@ -3,3 +3,5 @@
 [hidden]{display:none!important}button:disabled{opacity:.55;cursor:not-allowed}
 
 nav{flex-wrap:wrap}nav button[aria-current="page"]{background:#f04d65}.official-card{cursor:default;display:flex;flex-direction:column;gap:12px}.official-card strong{margin-bottom:0}.official-card p{margin:0}.official-card .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}.watch-link{display:inline-block;background:#f04d65;color:white;text-decoration:none;padding:10px 14px;border-radius:10px;font-size:.9rem}.official-card button{background:#292e3b}
+
+#episodes .actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px;border:1px solid #343a49;border-radius:10px;flex:1 1 240px}#episodes .actions span{flex:1 0 100%;font-size:.9rem;color:#bac0cc}#episodes .actions .watch-link{padding:8px 10px;background:#292e3b}

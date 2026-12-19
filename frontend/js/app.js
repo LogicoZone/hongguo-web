@@ -13,6 +13,11 @@ function officialUrl(item){
   return u.href;
  }catch{return null;}
 }
+function webEpisodeState(item,number){
+ const snapshot=item.webAvailability;
+ const contains=ranges=>Array.isArray(ranges)&&ranges.some(r=>Array.isArray(r)&&r.length===2&&Number.isInteger(r[0])&&Number.isInteger(r[1])&&number>=r[0]&&number<=r[1]);
+ return contains(snapshot?.locked)?'locked':contains(snapshot?.open)?'open':'unknown';
+}
 function renderOfficial(list,title){
  active=null;resetPlayer();$('#detail').hidden=true;$('#heading').textContent=title;grid.hidden=false;grid.replaceChildren();
  if(!list.length){grid.textContent='沒有資料';return;}
@@ -27,8 +32,42 @@ function renderOfficial(list,title){
   const favorite=document.createElement('button');
   const update=()=>{favorite.textContent=store('official_favorites').includes(item.id)?'★ 已收藏':'☆ 收藏';};
   update();favorite.addEventListener('click',()=>{const list=store('official_favorites');save('official_favorites',list.includes(item.id)?list.filter(x=>x!==item.id):[...list,item.id]);update();});
-  actions.append(link);actions.append(favorite);card.append(actions);grid.append(card);
+  const episodes=document.createElement('button');episodes.textContent='選集';episodes.addEventListener('click',()=>openOfficial(item));
+  actions.append(link);actions.append(favorite);actions.append(episodes);card.append(actions);grid.append(card);
  }
+}
+async function openOfficial(item){
+ const url=officialUrl(item);if(!url)return;
+ const version=++viewVersion;resetPlayer();active=null;grid.hidden=true;$('#detail').hidden=false;
+ $('#title').textContent=item.title;$('#description').textContent=item.genre||'';
+ const fav=$('#favorite');fav.hidden=true;
+ const list=$('#episodes');list.replaceChildren();const video=$('#player');video.hidden=true;
+ const note=$('#playback-note');note.textContent='網頁狀態僅供參考；請於官方播放器選集。鎖定集數請使用官方 App。';
+ const total=Number.isSafeInteger(item.episodeCount)?Math.min(2000,item.episodeCount):0;
+ const providerButtons=new Map();
+ for(let n=1;n<=total;n++){
+  const state=webEpisodeState(item,n);
+  const row=document.createElement('div');row.className='actions';
+  const label=document.createElement('span');label.textContent='第 '+n+' 集 · '+(state==='locked'?'網頁鎖定':state==='open'?'網頁開放':'未查核');
+  const link=document.createElement('a');link.className='watch-link';link.target='_blank';link.rel='noopener noreferrer';
+  link.href=state==='locked'?'https://hongguoduanju.com/download':url;
+  link.textContent=state==='locked'?'官方 App ↗':'官方播放器 ↗';
+  if(state!=='locked')link.addEventListener('click',()=>{const history=store('official_history').filter(x=>x!==item.id);save('official_history',[item.id,...history].slice(0,30));});
+  row.append(label);row.append(link);list.append(row);
+  if(state==='locked')providerButtons.set(n,row);
+ }
+ if(item.webAvailability?.checkedOn)note.textContent+=' 查核日期：'+item.webAvailability.checkedOn+'。';
+ status('');if(!providerButtons.size)return;
+ // Only an explicitly configured, independently authorized public catalog can provide an alternate source.
+ try{
+  const source=await api('/api/source');if(version!==viewVersion||source.publicPlaybackConfigured!==true)return;
+  const d=await api('/api/dramas/'+encodeURIComponent(item.id));if(version!==viewVersion||d.demo!==false||d.id!==item.id||d.playbackAvailable!==true||!Array.isArray(d.episodes))return;
+  active=d;
+  for(const ep of d.episodes){
+   const row=providerButtons.get(ep.number);if(!row||ep.playbackAvailable!==true)continue;
+   const b=document.createElement('button');b.textContent='授權來源播放';b.addEventListener('click',()=>{video.hidden=false;return play(item.id,ep.number);});row.append(b);
+  }
+ }catch{ /* The official links remain usable if no authorized alternative exists. */ }
 }
 async function loadOfficial(query='',filter=''){
  mode='official';const version=++viewVersion;active=null;resetPlayer();
@@ -52,7 +91,7 @@ async function load(query=''){
 async function open(id){
  const version=++viewVersion;active=null;resetPlayer();
  try{const d=await api(`/api/dramas/${encodeURIComponent(id)}`);if(version!==viewVersion)return;
-  active=d;grid.hidden=true;$('#detail').hidden=false;$('#title').textContent=d.title;$('#description').textContent=d.description;
+  active=d;grid.hidden=true;$('#detail').hidden=false;$('#favorite').hidden=false;$('#title').textContent=d.title;$('#description').textContent=d.description;
   $('#favorite').textContent=store('favorites').includes(id)?'★ 已收藏':'☆ 收藏';
   $('#episodes').replaceChildren();
   for(const ep of d.episodes){
@@ -86,6 +125,6 @@ $('#player').addEventListener('playing',()=>{
 });
 $('#player').addEventListener('error',()=>{if(playingSelection)status('影片無法播放，請確認來源或稍後再試。');});
 $('#favorite').addEventListener('click',()=>{if(!active)return;const favorites=store('favorites');const next=favorites.includes(active.id)?favorites.filter(x=>x!==active.id):[...favorites,active.id];save('favorites',next);$('#favorite').textContent=next.includes(active.id)?'★ 已收藏':'☆ 收藏';});
-$('#searchForm').addEventListener('submit',e=>{e.preventDefault();const q=$('#query').value.trim();if(mode==='official')loadOfficial(q);else load(q);});$('#home').addEventListener('click',()=>loadOfficial());$('#catalog').addEventListener('click',()=>load());$('#close').addEventListener('click',()=>load());
+$('#searchForm').addEventListener('submit',e=>{e.preventDefault();const q=$('#query').value.trim();if(mode==='official')loadOfficial(q);else load(q);});$('#home').addEventListener('click',()=>loadOfficial());$('#catalog').addEventListener('click',()=>load());$('#close').addEventListener('click',()=>mode==='official'?loadOfficial():load());
 for(const key of ['favorites','history'])$('#'+key).addEventListener('click',async()=>{if(mode==='official')return loadOfficial('',key);try{const version=++viewVersion;active=null;resetPlayer();const data=await api('/api/dramas');if(version!==viewVersion)return;render(data.items.filter(i=>store(key).includes(i.id)),key==='favorites'?'我的收藏':'觀看歷史');}catch(e){status(e.message);}});
 loadOfficial();
