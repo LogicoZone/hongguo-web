@@ -1,0 +1,49 @@
+name: Browser Go WASM metadata compatibility
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'research/sdk-metadata-wasm/**'
+      - '.github/workflows/sdk-metadata-wasm.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: research/sdk-metadata-wasm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.12'
+          cache: false
+      - name: Pin upstream metadata package and compile
+        run: |
+          go get github.com/beilunyang/openhongguo/sdk/model@cac5dbc0e1150c0f93e309d8de68bb483f50f499
+          GOOS=js GOARCH=wasm go build -trimpath -o browser/metadata.wasm .
+          root="$(go env GOROOT)"
+          for candidate in "$root/lib/wasm/wasm_exec.js" "$root/misc/wasm/wasm_exec.js"; do
+            if [ -f "$candidate" ]; then cp "$candidate" browser/wasm_exec.js; break; fi
+          done
+          test -s browser/wasm_exec.js
+          cp "$(go list -m -f '{{.Dir}}' github.com/beilunyang/openhongguo)/LICENSE" browser/LICENSE.openhongguo
+          cp "$root/LICENSE" browser/LICENSE.go
+      - name: Run browser fixture
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory browser > /tmp/sdk-wasm-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for attempt in {1..15}; do
+            if curl -fsS http://127.0.0.1:8765/ >/dev/null; then break; fi
+            sleep 1
+          done
+          google-chrome --headless --no-sandbox --disable-gpu --virtual-time-budget=15000 --dump-dom http://127.0.0.1:8765/ > /tmp/sdk-wasm-result.html
+          cat /tmp/sdk-wasm-result.html
+          grep -q 'WASM_METADATA_BROWSER=PASS' /tmp/sdk-wasm-result.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-metadata-browser-lab
+          path: research/sdk-metadata-wasm/browser
