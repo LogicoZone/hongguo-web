@@ -18,6 +18,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Version static assets to avoid stale browser modules
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          version = os.environ["GITHUB_SHA"]
+          root = Path("frontend")
+          html = root / "index.html"
+          html.write_text(re.sub(r'((?:src|href)="(?:js|css)/[^"?#]+)(")', lambda m: m[1] + "?v=" + version + m[2], html.read_text()))
+          for file in (root / "js").glob("*.js"):
+              file.write_text(re.sub(r"(from\s+['\"]\./[^'\"]+?\.js)(['\"])", lambda m: m[1] + "?v=" + version + m[2], file.read_text()))
+          PY
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
