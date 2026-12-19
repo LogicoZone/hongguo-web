@@ -91,7 +91,7 @@ export default {async fetch(request,env){
   try{
    const detail=await catalogFetch(env,'/dramas/'+encodeURIComponent(detailMatch[1]));
    if(!detail||detail.id!==detailMatch[1]||typeof detail.title!=='string'||!detail.title.trim()||!Array.isArray(detail.episodes))throw new Error('Invalid drama detail response');
-   return json({demo:false,id:detail.id,title:detail.title.slice(0,250),description:typeof detail.description==='string'?detail.description.slice(0,1500):'',genre:typeof detail.genre==='string'?detail.genre.slice(0,100):'',playbackAvailable:false,episodes:detail.episodes.slice(0,500).filter(e=>e&&Number.isSafeInteger(e.number)&&e.number>0).map(e=>({number:e.number}))});
+   return json({demo:false,id:detail.id,title:detail.title.slice(0,250),description:typeof detail.description==='string'?detail.description.slice(0,1500):'',genre:typeof detail.genre==='string'?detail.genre.slice(0,100):'',playbackAvailable:false,episodeCount:detail.episodes.length,episodesTruncated:detail.episodes.length>2000,episodes:detail.episodes.slice(0,2000).filter(e=>e&&Number.isSafeInteger(e.number)&&e.number>0).map(e=>({number:e.number}))});
   }catch(error){return json({error:'Catalog detail unavailable',mode:'catalog-configured'},502);}
  }
  const match=path.match(/^\/api\/dramas\/([a-z0-9-]+)(?:\/episodes\/(\d+))?$/);if(match){const item=drama.find(x=>x.id===match[1]);if(!item)return json({error:'Not found'},404);if(match[2]){const n=Number(match[2]);if(!item.episodes.some(e=>e.number===n))return json({error:'Episode not found'},404);return json({demo:true,id:item.id,episode:n,playbackUrl:SAMPLE_VIDEO,source:'public-sample-video'});}return json({...item,demo:true});}

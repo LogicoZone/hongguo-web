@@ -55,3 +55,13 @@ test('authorized catalog contract, no real network, no playback or token leakage
   assert.ok(!(await error.text()).includes('fixture-token'));
   assert.equal((await call('/api/dramas',{CATALOG_API_BASE_URL:'http://catalog.invalid'})).status,502);
 });
+
+test('authorized catalog detail preserves 784 episodes and reports oversized lists',async(t)=>{
+  const env={CATALOG_API_BASE_URL:'https://catalog.invalid'};
+  let size=784,calls=0;
+  t.mock.method(globalThis,'fetch',async()=>{calls++;return Response.json({id:'long-series',title:'Synthetic long series',episodes:Array.from({length:size},(_,i)=>({number:i+1}))});});
+  const full=await json('/api/dramas/long-series',env);
+  assert.equal(calls,1);assert.equal(full.episodes.length,784);assert.equal(full.episodes.at(-1).number,784);assert.equal(full.episodesTruncated,false);
+  size=2001;const bounded=await json('/api/dramas/long-series',env);
+  assert.equal(bounded.episodeCount,2001);assert.equal(bounded.episodes.length,2000);assert.equal(bounded.episodesTruncated,true);
+});
