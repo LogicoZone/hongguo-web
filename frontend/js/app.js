@@ -1,10 +1,11 @@
 import {api} from './api.js';
+import {convertClearMedia} from './clear-media.js';
 const $=s=>document.querySelector(s), grid=$('#grid');
 const store=(key)=>JSON.parse(localStorage.getItem(`hongguo_${key}`)||'[]');
 function save(key,list){localStorage.setItem(`hongguo_${key}`,JSON.stringify(list));}
-let items=[],active=null,viewVersion=0,playVersion=0,playingSelection=null,mode='official';
+let items=[],active=null,viewVersion=0,playVersion=0,playingSelection=null,mode='official',conversion=null,convertedURL=null;
 const status=s=>{$('#status').textContent=s;};
-function resetPlayer(){playVersion++;playingSelection=null;const vid=$('#player');vid.pause();vid.removeAttribute('src');vid.load();}
+function resetPlayer(){playVersion++;playingSelection=null;conversion?.abort();conversion=null;const vid=$('#player');vid.pause();vid.removeAttribute('src');vid.load();if(convertedURL){URL.revokeObjectURL(convertedURL);convertedURL=null;}const button=$('#compatibility');button.hidden=true;button.disabled=false;}
 function render(list,title){active=null;resetPlayer();$('#detail').hidden=true;$('#heading').textContent=title;grid.hidden=false;grid.replaceChildren();if(!list.length){grid.textContent='沒有資料';return;}for(const item of list){const el=document.createElement('article');el.className='card';el.tabIndex=0;el.innerHTML='<strong></strong><p></p><span class="chip"></span>';el.querySelector('strong').textContent=item.title;el.querySelector('p').textContent=item.description;el.querySelector('span').textContent=item.genre;el.addEventListener('click',()=>open(item.id));el.addEventListener('keydown',e=>{if(e.key==='Enter')open(item.id)});grid.append(el);}}
 function officialUrl(item){
  try{
@@ -114,10 +115,23 @@ async function play(id,ep){
   if(version!==playVersion||active?.id!==id)return;
   if(!data.playbackUrl||data.id!==id||data.episode!==ep){status('目前沒有授權播放來源');return;}
   const media=new URL(data.playbackUrl);if(media.protocol!=='https:')throw Error('不支援的影片來源');
-  const video=$('#player');playingSelection={id,ep,demo:data.demo,src:media.href};video.src=media.href;video.load();
+  const video=$('#player');playingSelection={id,ep,demo:data.demo,src:media.href,source:data.source,playbackUrl:media.href,clearTranscodeAllowed:data.clearTranscodeAllowed===true&&data.source==='authorized-public-catalog'};$('#compatibility').hidden=!playingSelection.clearTranscodeAllowed;video.src=media.href;video.load();
   try{await video.play();}catch(e){if(version===playVersion)status(e.name==='NotAllowedError'?'請按影片播放鍵開始播放':'影片尚未能播放，請重試。');}
  }catch(e){if(version===playVersion)status(e.message);}
 }
+$('#compatibility').addEventListener('click',async()=>{
+ const selected=playingSelection;if(!selected?.clearTranscodeAllowed||conversion)return;
+ const version=playVersion,controller=new AbortController();conversion=controller;
+ const button=$('#compatibility');button.disabled=true;const video=$('#player');video.pause();status('正在裝置上轉換影片…');
+ try{
+  const blob=await convertClearMedia(selected,controller.signal);
+  if(version!==playVersion||controller.signal.aborted){URL.revokeObjectURL(blob);return;}
+  convertedURL=blob;playingSelection={...selected,src:blob,clearTranscodeAllowed:false};
+  video.src=blob;video.load();button.hidden=true;
+  try{await video.play();}catch(e){if(version===playVersion)status(e.name==='NotAllowedError'?'請按影片播放鍵開始播放':'轉換後影片無法播放');}
+ }catch(e){if(version===playVersion)status('相容模式失敗：'+(e.message||'無法轉換'));}
+ finally{if(conversion===controller){conversion=null;button.disabled=false;}}
+});
 $('#player').addEventListener('playing',()=>{
  if(!playingSelection||active?.id!==playingSelection.id||$('#player').currentSrc!==playingSelection.src)return;
  const {id,demo}=playingSelection,history=store('history').filter(x=>x!==id);history.unshift(id);save('history',history.slice(0,30));

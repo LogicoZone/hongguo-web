@@ -72,3 +72,7 @@ Run the network-free contract tests with `node --test worker/test/catalog.test.j
 4. Validate playback on Safari iPhone and desktop browsers. Keep unsupported/DRM-only playback disabled until licensed playback exists.
 
 No Cloudflare credentials or secrets are committed to the repo. The existing Cloudflare Worker uses Cloudflare's native GitHub integration for automatic deployment from main. GitHub Actions only validates the deployed API; it does not need Cloudflare credentials. To run the read-only smoke check locally, use `node scripts/check-live-worker.mjs`. It avoids invoking a potentially metered configured catalog.
+
+## Client-side clear-media compatibility mode
+
+For an explicitly authorized public MP4, a configured provider can additionally declare `protected: false` and `allowTranscode: true` in the episode response. The frontend first tries native playback, then offers an optional device-side compatibility conversion to H.264/AAC using the pinned FFmpeg.wasm core. The source must support anonymous HTTPS and CORS, and input and output are capped at 32 MiB. No protected or private media, raw keys, or server-side video conversion are supported. This requires no extra Worker resources; the provider remains unconfigured by default.

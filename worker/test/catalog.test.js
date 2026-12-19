@@ -87,8 +87,12 @@ test('explicitly opted-in public playback only exposes an allowlisted, anonymous
  assert.deepEqual(detail.episodes,[{number:1,playbackAvailable:true},{number:2,playbackAvailable:false}]);
  const play=await json('/api/dramas/123/episodes/1',env);
  assert.deepEqual(play,{demo:false,id:'123',episode:1,playbackUrl:'https://media.invalid/sample.mp4',mediaType:'video/mp4',source:'authorized-public-catalog'});
+ payload={...valid,protected:false,allowTranscode:true};
+ assert.equal((await json('/api/dramas/123/episodes/1',env)).clearTranscodeAllowed,true);
+ payload={...valid,allowTranscode:true};
+ assert.equal((await json('/api/dramas/123/episodes/1',env)).clearTranscodeAllowed,undefined);
  for(const bad of [
-  {public:false},{public:undefined},{id:'other'},{episode:2},{mediaType:'application/vnd.apple.mpegurl'},
+  {protected:true},{protected:'unknown'},{public:false},{public:undefined},{id:'other'},{episode:2},{mediaType:'application/vnd.apple.mpegurl'},
   {playbackUrl:'http://media.invalid/a.mp4'},{playbackUrl:'https://other.invalid/a.mp4'},
   {playbackUrl:'https://media.invalid.evil.invalid/a.mp4'},{playbackUrl:'https://user:pass@media.invalid/a.mp4'},
   {playbackUrl:'https://media.invalid/a.mp4?token=secret'},{playbackUrl:'https://media.invalid/a.mp4#fragment'}

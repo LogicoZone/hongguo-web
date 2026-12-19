@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 
-const source=(await readFile(new URL('../../frontend/js/app.js',import.meta.url),'utf8')).replace(/^import .*?;\s*/,'');
+const source=(await readFile(new URL('../../frontend/js/app.js',import.meta.url),'utf8')).replace(/^(?:import .*?;\s*)+/,'');
 class Element {
  constructor(){this.children=[];this.events={};this.hidden=false;this.disabled=false;this.currentSrc='';}
  addEventListener(name,handler){this.events[name]=handler;}
@@ -101,4 +101,28 @@ test('official episode selection routes observed locks to app and only offers ex
  assert.equal(authorized[50].children.length,3);assert.equal(authorized[99].children.length,2);
  await authorized[50].children[2].emit('click');assert.equal(els.get('#player').hidden,false);
  assert.equal(els.get('#player').src,'https://media.invalid/fixture.mp4');
+});
+
+
+test('explicit clear source can use client conversion without changing protected or unknown sources',async()=>{
+ const els=new Map(),storage=new Map(),calls=[];
+ const document={querySelector(s){if(!els.has(s))els.set(s,new Element());return els.get(s);},createElement(){return new Element();}};
+ const localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+ let enabled=true;
+ const api=async path=>{
+  if(path==='/api/official')return {items:[]};
+  if(path==='/api/dramas')return {demo:false,items:[{id:'fixture',title:'Fixture'}]};
+  if(path==='/api/dramas/fixture')return {demo:false,id:'fixture',title:'Fixture',playbackAvailable:true,episodes:[{number:1,playbackAvailable:true}]};
+  if(path==='/api/dramas/fixture/episodes/1')return {demo:false,id:'fixture',episode:1,playbackUrl:'https://media.invalid/clear.mp4',source:'authorized-public-catalog',clearTranscodeAllowed:enabled};
+  throw Error(path);
+ };
+ const convertClearMedia=async(selection,signal)=>{calls.push(selection);assert.equal(signal.aborted,false);return URL.createObjectURL(new Blob(['fixture']));};
+ vm.runInNewContext(source,{document,localStorage,api,URL,AbortController,convertClearMedia});
+ await tick();await els.get('#catalog').emit('click');await tick();await els.get('#grid').children[0].emit('click');await tick();await els.get('#episodes').children[0].emit('click');
+ assert.equal(els.get('#compatibility').hidden,false);assert.equal(calls.length,0);
+ await els.get('#compatibility').emit('click');
+ assert.equal(calls.length,1);assert.ok(els.get('#player').src.startsWith('blob:'));assert.equal(els.get('#compatibility').hidden,true);
+ await els.get('#catalog').emit('click');await tick();enabled=false;
+ await els.get('#grid').children[0].emit('click');await tick();await els.get('#episodes').children[0].emit('click');
+ assert.equal(els.get('#compatibility').hidden,true);assert.equal(calls.length,1);
 });
