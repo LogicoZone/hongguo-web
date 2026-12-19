@@ -62,7 +62,7 @@ type LicenseProvider interface {
 // UnconfiguredProvider is the default placeholder. Replace it with an
 // approved license-service adapter when one is provided.
 type UnconfiguredProvider struct{}
-func (UnconfiguredProvider) AcquireLicense(context.Context, LicenseRequest) (*LicenseResponse,error) {
+func (UnconfiguredProvider) AcquireLicense(context.Context, PlaybackModel, []byte) (*LicenseResponse,error) {
  return nil, ErrLicenseProviderNotConfigured
 }
 
