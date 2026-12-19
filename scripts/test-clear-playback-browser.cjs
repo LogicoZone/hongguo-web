@@ -9,6 +9,8 @@ const fixture=readFileSync(path.join(root,'frontend/fixtures/hevc.mp4'));
 const mediaURL='https://fixture.invalid/clear.mp4';
 const headers={'access-control-allow-origin':'*','cache-control':'no-store'};
 (async()=>{
+ const {default:worker}=await import('../worker/src/index.js');
+ const env={CATALOG_API_BASE_URL:'https://catalog.invalid',CATALOG_PUBLIC_PLAYBACK_ENABLED:'true',CATALOG_PLAYBACK_ORIGINS:'https://fixture.invalid'};
  const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
  try{
   const page=await browser.newPage();
@@ -22,7 +24,20 @@ const headers={'access-control-allow-origin':'*','cache-control':'no-store'};
    else if(p==='/api/source')body={publicPlaybackConfigured:true};
    else if(p==='/api/dramas')body={demo:false,items:[{id:'123',title:'Synthetic HEVC',genre:'Fixture'}]};
    else if(p==='/api/dramas/123')body={demo:false,id:'123',title:'Synthetic HEVC',playbackAvailable:true,episodes:[{number:1,playbackAvailable:true},{number:2,playbackAvailable:true},{number:3,playbackAvailable:true}]};
-   else if(p==='/api/dramas/123/episodes/1'||p==='/api/dramas/123/episodes/2')body={demo:false,id:'123',episode:Number(p.at(-1)),source:'authorized-public-catalog',protected:false,mediaType:'video/mp4',playbackUrl:mediaURL,clearTranscodeAllowed:p.endsWith('/1')};
+   else if(p==='/api/dramas/123/episodes/1'||p==='/api/dramas/123/episodes/2'){
+    // Actual Worker normalization, using a synthetic Node-style authorized provider.
+    const realFetch=globalThis.fetch;
+    try{
+     globalThis.fetch=async(url,opts)=>{
+      assert.equal(new URL(url).origin,'https://catalog.invalid');
+      assert.equal(opts.headers.Authorization,undefined);
+      return Response.json({id:'123',episode:Number(p.at(-1)),public:true,protected:false,mediaType:'video/mp4',url:mediaURL,playable:true,allowTranscode:p.endsWith('/1')});
+     };
+     const response=await worker.fetch(new Request('https://worker.invalid'+p),env);
+     assert.equal(response.status,200);
+     body=await response.json();
+    }finally{globalThis.fetch=realFetch;}
+   }
    else return route.fulfill({status:404,headers,contentType:'application/json',body:JSON.stringify({error:'Not found'})});
    await route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(body)});
   });
@@ -60,6 +75,7 @@ const headers={'access-control-allow-origin':'*','cache-control':'no-store'};
   console.log('CLEAR_BROWSER_CONVERSION=PASS',JSON.stringify(result));
   assert.equal(new URL(page.url()).hostname,'127.0.0.1');
   console.log('INLINE_EPISODE_PLAYBACK=PASS');
+  console.log('NODE_STYLE_CLEAR_ADAPTER=PASS');
   await page.locator('#episodes button').nth(1).click();
   await page.waitForFunction(()=>document.querySelector('#compatibility').hidden&&document.querySelector('#player').src.startsWith('https://fixture.invalid/'));
   const before=conversionFetches;

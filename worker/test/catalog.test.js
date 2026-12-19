@@ -110,6 +110,28 @@ test('explicitly opted-in public playback only exposes an allowlisted, anonymous
  assert.equal(requests.length,before);
 });
 
+test('Node-style clear URL adapter rejects raw or ambiguous provider responses',async(t)=>{
+ const env={CATALOG_API_BASE_URL:'https://catalog.invalid',CATALOG_PUBLIC_PLAYBACK_ENABLED:'true',CATALOG_PLAYBACK_ORIGINS:'https://media.invalid'};
+ const base={id:'123',episode:1,public:true,protected:false,mediaType:'video/mp4',url:'https://media.invalid/clear.mp4',playable:true,codec:'h264',definition:'720p'};
+ let payload=base;
+ t.mock.method(globalThis,'fetch',async(url,opts)=>{
+  assert.equal(new URL(url).pathname,'/dramas/123/episodes/1');
+  assert.equal(opts.headers.Authorization,undefined);
+  return Response.json(payload);
+ });
+ assert.deepEqual(await json('/api/dramas/123/episodes/1',env),{demo:false,id:'123',episode:1,playbackUrl:base.url,mediaType:'video/mp4',source:'authorized-public-catalog',protected:false});
+ for(const invalid of [
+  {vid:'999',url:base.url,playable:true,codec:'h264'},
+  {...base,protected:undefined},{...base,protected:true},{...base,public:undefined},
+  {...base,episode:2},{...base,playable:false},
+  {...base,url:base.url+'?token=private'},{...base,url:'https://other.invalid/clear.mp4'},
+  {...base,playbackUrl:'https://media.invalid/different.mp4'}
+ ]){
+  payload=invalid;const response=await call('/api/dramas/123/episodes/1',env);
+  assert.equal(response.status,502);assert.deepEqual(await response.json(),{error:'Public playback unavailable'});
+ }
+});
+
 test('official directory has fixed public links, searchable without upstream calls',async(t)=>{
  t.mock.method(globalThis,'fetch',async()=>{throw Error('Unexpected upstream call');});
  const source=await json('/api/source');assert.equal(source.officialLinksAvailable,true);

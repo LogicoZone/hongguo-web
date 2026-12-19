@@ -31,8 +31,12 @@ function playbackOrigins(env){
 }
 const playbackEnabled=env=>playbackOrigins(env).length>0;
 function publicPlayback(body,id,episode,env){
- if(!body||body.id!==id||body.episode!==episode||body.public!==true||body.protected!==false||body.mediaType!=='video/mp4'||typeof body.playbackUrl!=='string'||body.playbackUrl.length>2048)throw Error('Invalid public playback');
- const media=new URL(body.playbackUrl);
+ if(!body||body.id!==id||body.episode!==episode||body.public!==true||body.protected!==false||body.mediaType!=='video/mp4')throw Error('Invalid public playback');
+ // Node-style providers may use 'url', but the same explicit public/clear contract applies.
+ if(body.playbackUrl!==undefined&&body.url!==undefined&&body.playbackUrl!==body.url)throw Error('Conflicting playback URLs');
+ const raw=body.playbackUrl===undefined?body.url:body.playbackUrl;
+ if(typeof raw!=='string'||raw.length>2048||body.playable===false)throw Error('Invalid public playback URL');
+ const media=new URL(raw);
  if(media.protocol!=='https:'||media.username||media.password||media.search||media.hash||!playbackOrigins(env).includes(media.origin))throw Error('Media URL not allowed');
  return {demo:false,id,episode,playbackUrl:media.href,mediaType:'video/mp4',source:'authorized-public-catalog',protected:false,...(body.protected===false&&body.allowTranscode===true?{clearTranscodeAllowed:true}:{})};
 }
