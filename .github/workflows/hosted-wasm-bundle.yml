@@ -4,6 +4,8 @@ on:
     branches: [wasm-hosted-preview]
     paths:
       - 'worker/src/wasm-preview.js'
+      - 'worker/src/wasm-detail-adapter.js'
+      - 'worker/test/wasm-detail-adapter.test.js'
       - 'worker/scripts/build-wasm-preview.sh'
       - 'worker/wrangler.jsonc'
       - 'wrangler.jsonc'
@@ -24,6 +26,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node --test worker/test/wasm-detail-adapter.test.js
       - name: Validate exact Worker bundle without credentials
         run: |
           npx --yes wrangler@4.176.0 deploy --dry-run --outdir worker/dist
