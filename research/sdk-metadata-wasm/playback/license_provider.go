@@ -42,24 +42,42 @@ type LicenseResponse struct {
 }
 
 type LicenseProvider interface {
- AcquireLicense(ctx context.Context, episodeID string, keySystem string, challenge []byte) (*LicenseResponse,error)
+ AcquireLicense(ctx context.Context, pb *upstream.Playback, keySystem string, challenge []byte) (*LicenseResponse,error)
 }
 
 type UnconfiguredProvider struct{}
-func (UnconfiguredProvider) AcquireLicense(context.Context,string,string,[]byte) (*LicenseResponse,error) {
+func (UnconfiguredProvider) AcquireLicense(context.Context,*upstream.Playback,string,[]byte) (*LicenseResponse,error) {
  return nil,ErrLicenseProviderNotConfigured
 }
 
-// RequestLicense consumes the original upstream playback model and authorized
-// browser challenge. Only the public episode identifier is passed to the
-// license service; private model protection material is never forwarded.
+// licenseMetadata returns a new instance of the actual SDK model type, with
+// an explicit allowlist of metadata fields. Private media URLs and DRM material
+// are intentionally omitted, including from stream entries.
+func licenseMetadata(pb *upstream.Playback) *upstream.Playback {
+ out:=&upstream.Playback{
+  EpisodeID:pb.EpisodeID, VideoID:pb.VideoID, MediaType:pb.MediaType,
+  DurationSeconds:pb.DurationSeconds, ExpiresAt:pb.ExpiresAt, Protected:pb.Protected,
+  Streams:make([]upstream.Stream, len(pb.Streams)),
+ }
+ for i,s:=range pb.Streams {
+  out.Streams[i]=upstream.Stream{
+   Definition:s.Definition, Quality:s.Quality, Codec:s.Codec,
+   Width:s.Width, Height:s.Height, Bitrate:s.Bitrate, Size:s.Size,
+   HLS:s.HLS, Dash:s.Dash, Protected:s.Protected, Encryption:s.Encryption,
+  }
+ }
+ return out
+}
+
+// RequestLicense consumes the original SDK playback model and authorized
+// browser challenge. The adapter receives a metadata-only SDK model copy.
 func RequestLicense(ctx context.Context, provider LicenseProvider, pb *upstream.Playback, authorized bool, keySystem string, challenge []byte) (*LicenseResponse,error) {
  route,err:=RoutePlayback(pb,authorized)
  if route!=RouteBrowserDRM || !errors.Is(err,ErrLicenseRequired) {return nil,ErrPlaybackUnavailable}
  if strings.TrimSpace(keySystem)=="" || len(challenge)==0 || len(challenge)>1<<20 {return nil,ErrInvalidLicenseRequest}
  if provider==nil {provider=UnconfiguredProvider{}}
  if err:=ctx.Err();err!=nil {return nil,err}
- result,err:=provider.AcquireLicense(ctx,pb.EpisodeID,keySystem,challenge)
+ result,err:=provider.AcquireLicense(ctx,licenseMetadata(pb),keySystem,challenge)
  if err!=nil {return nil,err}
  if result==nil || len(result.License)==0 {return nil,ErrLicenseRequired}
  return result,nil

@@ -10,13 +10,14 @@ import (
 
 type fakeProvider struct {
  calls int
- episodeID, keySystem, challenge string
+ model *upstream.Playback
+ keySystem, challenge string
  response *LicenseResponse
  err error
 }
-func (p *fakeProvider) AcquireLicense(_ context.Context, episodeID,keySystem string, challenge []byte) (*LicenseResponse,error) {
+func (p *fakeProvider) AcquireLicense(_ context.Context, pb *upstream.Playback,keySystem string, challenge []byte) (*LicenseResponse,error) {
  p.calls++
- p.episodeID=episodeID
+ p.model=pb
  p.keySystem=keySystem
  p.challenge=string(challenge)
  return p.response,p.err
@@ -42,6 +43,12 @@ func TestRoute(t *testing.T){
 }
 func TestProviderPlaceholderAndGuards(t *testing.T){
  ctx:=context.Background(); pb:=fixture(true)
+ pb.VideoID="synthetic-video"
+ pb.KeyMaterial="synthetic-private-material"
+ pb.AudioURL="https://fixture.invalid/private-audio"
+ pb.Streams[0].URL="https://fixture.invalid/private-video"
+ pb.Streams[0].BackupURL="https://fixture.invalid/private-backup"
+ pb.Streams[0].Codec="h264"
  const keySystem="fixture-drm"
  challenge:=[]byte("synthetic challenge")
  if _,err:=RequestLicense(ctx,nil,pb,true,keySystem,challenge);!errors.Is(err,ErrLicenseProviderNotConfigured){t.Fatal(err)}
@@ -57,7 +64,10 @@ func TestProviderPlaceholderAndGuards(t *testing.T){
  if p.calls!=0 {t.Fatalf("unexpected provider calls: %d",p.calls)}
  res,err:=RequestLicense(ctx,p,pb,true,keySystem,challenge)
  if err!=nil || res==nil || string(res.License)!="opaque synthetic response" || p.calls!=1 {t.Fatalf("response=%v err=%v calls=%d",res,err,p.calls)}
- if p.episodeID!=pb.EpisodeID || p.keySystem!=keySystem || p.challenge!=string(challenge){t.Fatal("incorrect public license request")}
+ if p.model==nil || p.model==pb || p.model.EpisodeID!=pb.EpisodeID || p.model.VideoID!=pb.VideoID || p.keySystem!=keySystem || p.challenge!=string(challenge){t.Fatal("incorrect public license request")}
+ if p.model.KeyMaterial!="" || p.model.AudioURL!="" || len(p.model.Streams)!=1 || p.model.Streams[0].URL!="" || p.model.Streams[0].BackupURL!="" || p.model.Streams[0].Codec!="h264" {t.Fatal("unexpected private fields or missing metadata")}
+ p.model.Streams[0].Codec="changed"
+ if pb.Streams[0].Codec!="h264" || pb.KeyMaterial=="" || pb.Streams[0].URL=="" {t.Fatal("original model was modified")}
  p.response=nil
  if _,err:=RequestLicense(ctx,p,pb,true,keySystem,challenge);!errors.Is(err,ErrLicenseRequired){t.Fatal(err)}
  p.err=ErrLicenseProviderNotConfigured
