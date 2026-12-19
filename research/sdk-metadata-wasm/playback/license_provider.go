@@ -6,13 +6,8 @@ import (
  "context"
  "errors"
  "strings"
-)
 
-type ProtectionStatus string
-const (
- Clear ProtectionStatus = "clear"
- Protected ProtectionStatus = "protected"
- Unknown ProtectionStatus = "unknown"
+ upstream "github.com/beilunyang/openhongguo/sdk/model"
 )
 
 type Route string
@@ -29,53 +24,42 @@ var (
  ErrInvalidLicenseRequest = errors.New("invalid license request")
 )
 
-// PlaybackModel is the normalized metadata from an authorized resolver.
-// Authorized must be established by the approved provider, not inferred from
-// the presence of a media URL or supplied by an untrusted browser.
-type PlaybackModel struct {
- EpisodeID string
- KeySystem string
- Protection ProtectionStatus
- Authorized bool
-}
-
-// RoutePlayback classifies an already authorized playback model.
-// Unknown protection and denied entitlement fail closed.
-func RoutePlayback(model PlaybackModel) (Route, error) {
- if !model.Authorized { return RouteUnavailable, ErrPlaybackUnavailable }
- switch model.Protection {
- case Clear: return RouteNative, nil
- case Protected: return RouteBrowserDRM, ErrLicenseRequired
- default: return RouteUnavailable, ErrPlaybackUnavailable
+// RoutePlayback reads the upstream SDK model directly. Authorization is an
+// independent decision from the approved provider, never inferred from the
+// model. Missing metadata fails closed.
+func RoutePlayback(pb *upstream.Playback, authorized bool) (Route, error) {
+ if !authorized || pb==nil || strings.TrimSpace(pb.EpisodeID)=="" || len(pb.Streams)==0 {return RouteUnavailable,ErrPlaybackUnavailable}
+ if pb.Protected {return RouteBrowserDRM,ErrLicenseRequired}
+ for _,stream:=range pb.Streams {
+  if stream.Protected {return RouteBrowserDRM,ErrLicenseRequired}
  }
+ return RouteNative,nil
 }
 
 type LicenseResponse struct {
  License []byte // Opaque provider-issued DRM license, not a raw AES key.
- ExpiresAt int64 // Optional advisory Unix timestamp, zero if unavailable.
+ ExpiresAt int64
 }
 
 type LicenseProvider interface {
- AcquireLicense(context.Context, PlaybackModel, []byte) (*LicenseResponse, error)
+ AcquireLicense(ctx context.Context, episodeID string, keySystem string, challenge []byte) (*LicenseResponse,error)
 }
 
-// UnconfiguredProvider is the default placeholder. Replace it with an
-// approved license-service adapter when one is provided.
 type UnconfiguredProvider struct{}
-func (UnconfiguredProvider) AcquireLicense(context.Context, PlaybackModel, []byte) (*LicenseResponse,error) {
- return nil, ErrLicenseProviderNotConfigured
+func (UnconfiguredProvider) AcquireLicense(context.Context,string,string,[]byte) (*LicenseResponse,error) {
+ return nil,ErrLicenseProviderNotConfigured
 }
 
-// RequestLicense is called only after browser DRM produces its challenge and
-// an authorized playback model has been resolved. It never falls back to
-// unprotected media when license acquisition fails.
-func RequestLicense(ctx context.Context, provider LicenseProvider, model PlaybackModel, challenge []byte) (*LicenseResponse,error) {
- route,err:=RoutePlayback(model)
+// RequestLicense consumes the original upstream playback model and authorized
+// browser challenge. Only the public episode identifier is passed to the
+// license service; private model protection material is never forwarded.
+func RequestLicense(ctx context.Context, provider LicenseProvider, pb *upstream.Playback, authorized bool, keySystem string, challenge []byte) (*LicenseResponse,error) {
+ route,err:=RoutePlayback(pb,authorized)
  if route!=RouteBrowserDRM || !errors.Is(err,ErrLicenseRequired) {return nil,ErrPlaybackUnavailable}
- if strings.TrimSpace(model.EpisodeID)=="" || strings.TrimSpace(model.KeySystem)=="" || len(challenge)==0 || len(challenge)>1<<20 {return nil,ErrInvalidLicenseRequest}
+ if strings.TrimSpace(keySystem)=="" || len(challenge)==0 || len(challenge)>1<<20 {return nil,ErrInvalidLicenseRequest}
  if provider==nil {provider=UnconfiguredProvider{}}
  if err:=ctx.Err();err!=nil {return nil,err}
- result,err:=provider.AcquireLicense(ctx,model,challenge)
+ result,err:=provider.AcquireLicense(ctx,pb.EpisodeID,keySystem,challenge)
  if err!=nil {return nil,err}
  if result==nil || len(result.License)==0 {return nil,ErrLicenseRequired}
  return result,nil

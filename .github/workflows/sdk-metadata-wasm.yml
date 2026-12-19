@@ -20,11 +20,12 @@ jobs:
         with:
           go-version: '1.23.12'
           cache: false
+      - name: Pin upstream metadata package
+        run: go get github.com/beilunyang/openhongguo/sdk/model@cac5dbc0e1150c0f93e309d8de68bb483f50f499
       - name: Test protected playback routing and license placeholder
         run: go test ./playback
-      - name: Pin upstream metadata package and compile
+      - name: Compile browser metadata bridge
         run: |
-          go get github.com/beilunyang/openhongguo/sdk/model@cac5dbc0e1150c0f93e309d8de68bb483f50f499
           GOOS=js GOARCH=wasm go build -trimpath -o browser/metadata.wasm .
           root="$(go env GOROOT)"
           for candidate in "$root/lib/wasm/wasm_exec.js" "$root/misc/wasm/wasm_exec.js"; do
