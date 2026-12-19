@@ -65,10 +65,10 @@ List items may include `playbackAvailable: true`. Detail responses must mark eac
 The provider must expose **anonymous** `GET /dramas/:id/episodes/:episode` with:
 
 ```json
-{"id":"series-123","episode":1,"public":true,"mediaType":"video/mp4","playbackUrl":"https://media.example.com/sample.mp4"}
+{"id":"series-123","episode":1,"public":true,"protected":false,"mediaType":"video/mp4","playbackUrl":"https://media.example.com/sample.mp4"}
 ```
 
-The media URL must be HTTPS on an explicitly configured origin, with no embedded credentials, query string or fragment. The endpoint is intentionally called **without** the metadata API token. The response must identify the exact requested drama and episode. The Worker returns a direct URL, never proxies video bytes, follows provider redirects, decrypts media, or exposes provider secrets. Ensure the media server permits public browser playback, including range requests and any required cross-origin settings. Signed/private playback, HLS, and DRM are outside this contract.
+The provider must explicitly declare `protected: false`; missing or unknown status is rejected. The media URL must be HTTPS on an explicitly configured origin, with no embedded credentials, query string or fragment. The endpoint is intentionally called **without** the metadata API token. The response must identify the exact requested drama and episode. The Worker returns a direct URL, never proxies video bytes, follows provider redirects, decrypts media, or exposes provider secrets. Ensure the media server permits public browser playback, including range requests and any required cross-origin settings. Signed/private playback, HLS, and DRM are outside this contract.
 
 The frontend disables individual unavailable episodes, records history only after playback starts, and reports playback errors. If the provider denies access, the Worker stops and returns an unavailable response rather than falling back to another source.
 
@@ -99,8 +99,8 @@ References:
 
 `GET /api/official?q=...` serves seven manually verified public page links from `worker/src/official-links.js`. Results are static until that file is updated, not a live catalog; counts are snapshots. Navigation opens the actual official player, not an embedded copy, and does not expose media URLs or call private endpoints. This route is independent of the optional catalog configuration.
 
-The `webAvailability` property on selected curated entries is a dated manual snapshot of observed web availability (`open` and `locked` arrays of inclusive episode-number ranges). Missing ranges mean unknown. `選集` routes confirmed locks to the official download page; it can additionally offer the existing anonymous public MP4 contract only when explicitly configured for an independently authorized provider whose series ID and episode match exactly. There is no automatic fallback to a private source, no episode-specific official deep links, and no FFmpeg conversion of protected media.
+The `webAvailability` property on selected curated entries is a dated manual snapshot of observed web availability (`open` and `locked` arrays of inclusive episode-number ranges). Missing ranges mean unknown. `選集` routes confirmed locks to the official download page; open or unknown rows prioritize inline playback with the anonymous public MP4 contract only when explicitly configured for an independently authorized provider whose series ID and episode match exactly. There is no automatic fallback to a private source, no episode-specific official deep links, and no FFmpeg conversion of protected media.
 
 ### Browser compatibility conversion
 
-For authorized public MP4 files that permit transcoding, the anonymous episode endpoint may additionally return `protected: false` and `allowTranscode: true`. Both values must be explicit before the Worker advertises `clearTranscodeAllowed: true`. Explicit protected/unknown status is rejected. The browser's optional compatibility button uses FFmpeg.wasm without credentials or server proxy, requires CORS-enabled `video/mp4`, and limits input and output to 32 MiB. Existing sources without these fields retain native playback only.
+For authorized public MP4 files that permit transcoding, the anonymous episode endpoint must return `protected: false` and may additionally return `allowTranscode: true`. Both values must be explicit before the Worker advertises `clearTranscodeAllowed: true`. Explicit protected/unknown status is rejected. The browser's optional compatibility button uses FFmpeg.wasm without credentials or server proxy, requires CORS-enabled `video/mp4`, and limits input and output to 32 MiB. Sources explicitly marked clear without transcoding permission retain native playback only.

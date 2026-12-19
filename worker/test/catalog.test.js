@@ -68,7 +68,7 @@ test('authorized catalog detail preserves 784 episodes and reports oversized lis
 
 test('explicitly opted-in public playback only exposes an allowlisted, anonymous MP4',async(t)=>{
  const env={CATALOG_API_BASE_URL:'https://catalog.invalid/v1',CATALOG_API_TOKEN:'private-token',CATALOG_PUBLIC_PLAYBACK_ENABLED:'true',CATALOG_PLAYBACK_ORIGINS:'https://media.invalid'};
- const valid={id:'123',episode:1,public:true,mediaType:'video/mp4',playbackUrl:'https://media.invalid/sample.mp4',secret:'private-token'};
+ const valid={id:'123',episode:1,public:true,protected:false,mediaType:'video/mp4',playbackUrl:'https://media.invalid/sample.mp4',secret:'private-token'};
  let payload=valid,status=200,requests=[];
  t.mock.method(globalThis,'fetch',async(url,opts)=>{
   const u=new URL(url);requests.push(u.pathname);
@@ -86,13 +86,13 @@ test('explicitly opted-in public playback only exposes an allowlisted, anonymous
  const detail=await json('/api/dramas/123',env);assert.equal(detail.playbackAvailable,true);
  assert.deepEqual(detail.episodes,[{number:1,playbackAvailable:true},{number:2,playbackAvailable:false}]);
  const play=await json('/api/dramas/123/episodes/1',env);
- assert.deepEqual(play,{demo:false,id:'123',episode:1,playbackUrl:'https://media.invalid/sample.mp4',mediaType:'video/mp4',source:'authorized-public-catalog'});
+ assert.deepEqual(play,{demo:false,id:'123',episode:1,playbackUrl:'https://media.invalid/sample.mp4',mediaType:'video/mp4',source:'authorized-public-catalog',protected:false});
  payload={...valid,protected:false,allowTranscode:true};
  assert.equal((await json('/api/dramas/123/episodes/1',env)).clearTranscodeAllowed,true);
- payload={...valid,allowTranscode:true};
+ payload={...valid};
  assert.equal((await json('/api/dramas/123/episodes/1',env)).clearTranscodeAllowed,undefined);
  for(const bad of [
-  {protected:true},{protected:'unknown'},{public:false},{public:undefined},{id:'other'},{episode:2},{mediaType:'application/vnd.apple.mpegurl'},
+  {protected:true},{protected:undefined},{protected:'unknown'},{public:false},{public:undefined},{id:'other'},{episode:2},{mediaType:'application/vnd.apple.mpegurl'},
   {playbackUrl:'http://media.invalid/a.mp4'},{playbackUrl:'https://other.invalid/a.mp4'},
   {playbackUrl:'https://media.invalid.evil.invalid/a.mp4'},{playbackUrl:'https://user:pass@media.invalid/a.mp4'},
   {playbackUrl:'https://media.invalid/a.mp4?token=secret'},{playbackUrl:'https://media.invalid/a.mp4#fragment'}

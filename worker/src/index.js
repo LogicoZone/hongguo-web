@@ -31,10 +31,10 @@ function playbackOrigins(env){
 }
 const playbackEnabled=env=>playbackOrigins(env).length>0;
 function publicPlayback(body,id,episode,env){
- if(!body||body.id!==id||body.episode!==episode||body.public!==true||(body.protected!==undefined&&body.protected!==false)||body.mediaType!=='video/mp4'||typeof body.playbackUrl!=='string'||body.playbackUrl.length>2048)throw Error('Invalid public playback');
+ if(!body||body.id!==id||body.episode!==episode||body.public!==true||body.protected!==false||body.mediaType!=='video/mp4'||typeof body.playbackUrl!=='string'||body.playbackUrl.length>2048)throw Error('Invalid public playback');
  const media=new URL(body.playbackUrl);
  if(media.protocol!=='https:'||media.username||media.password||media.search||media.hash||!playbackOrigins(env).includes(media.origin))throw Error('Media URL not allowed');
- return {demo:false,id,episode,playbackUrl:media.href,mediaType:'video/mp4',source:'authorized-public-catalog',...(body.protected===false&&body.allowTranscode===true?{clearTranscodeAllowed:true}:{})};
+ return {demo:false,id,episode,playbackUrl:media.href,mediaType:'video/mp4',source:'authorized-public-catalog',protected:false,...(body.protected===false&&body.allowTranscode===true?{clearTranscodeAllowed:true}:{})};
 }
 function catalogOrigin(env){
  const raw=env.CATALOG_API_BASE_URL;
@@ -132,3 +132,4 @@ export default {async fetch(request,env){
  const match=path.match(/^\/api\/dramas\/([a-z0-9-]+)(?:\/episodes\/(\d+))?$/);if(match){const item=drama.find(x=>x.id===match[1]);if(!item)return json({error:'Not found'},404);if(match[2]){const n=Number(match[2]);if(!item.episodes.some(e=>e.number===n))return json({error:'Episode not found'},404);return json({demo:true,id:item.id,episode:n,playbackUrl:SAMPLE_VIDEO,source:'public-sample-video'});}return json({...item,demo:true});}
  return json({error:'Not found',available:['/health','/api/dramas','/api/search?q=','/api/dramas/demo-city','/api/dramas/demo-city/episodes/1']},404);
 }};
+

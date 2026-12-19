@@ -10,6 +10,7 @@ class Element {
  emit(name){return this.events[name]?.({preventDefault(){}});}
  append(el){this.children.push(el);}
  replaceChildren(){this.children=[];}
+ insertBefore(el,before){this.children.splice(this.children.indexOf(before),0,el);}
  querySelector(){return new Element();}
  pause(){this.paused=true;}
  removeAttribute(name){if(name==='src'){this.src='';this.currentSrc='';}}
@@ -26,7 +27,7 @@ test('catalog frontend distinguishes public and unavailable episodes and records
   if(path==='/api/official')return {items:[]};
   if(path==='/api/dramas')return {demo:false,items:[{id:'fixture',title:'Fixture'}]};
   if(path==='/api/dramas/fixture')return {demo:false,id:'fixture',title:'Fixture',playbackAvailable:true,episodes:[{number:1,playbackAvailable:true},{number:2,playbackAvailable:false}]};
-  if(path==='/api/dramas/fixture/episodes/1')return {demo:false,id:'fixture',episode:1,playbackUrl:'https://media.invalid/flower.mp4'};
+  if(path==='/api/dramas/fixture/episodes/1')return {demo:false,id:'fixture',episode:1,playbackUrl:'https://media.invalid/flower.mp4',source:'authorized-public-catalog',protected:false};
   throw Error('unexpected '+path);
  };
  vm.runInNewContext(source,{document,localStorage,api,URL});
@@ -58,7 +59,7 @@ test('official landing page offers only validated external links, favorites and 
  await tick();
  assert.equal(calls[0],'/api/official');
  assert.equal(els.get('#grid').children.length,1);
- const [link,favorite]=els.get('#grid').children[0].children[2].children;
+ const [,favorite,link]=els.get('#grid').children[0].children[2].children;
  assert.equal(link.href,good.officialUrl);assert.equal(link.target,'_blank');assert.equal(link.rel,'noopener noreferrer');
  favorite.emit('click');assert.equal(JSON.parse(storage.get('hongguo_official_favorites'))[0],id);
  link.emit('click');assert.equal(JSON.parse(storage.get('hongguo_official_history'))[0],id);
@@ -80,14 +81,14 @@ test('official episode selection routes observed locks to app and only offers ex
   calls.push(path);
   if(path==='/api/official')return {items:[item]};
   if(path==='/api/source')return {publicPlaybackConfigured:configured};
-  if(path==='/api/dramas/'+id)return {id,demo:false,playbackAvailable:true,episodes:[{number:51,playbackAvailable:true},{number:100,playbackAvailable:false}]};
-  if(path==='/api/dramas/'+id+'/episodes/51')return {id,demo:false,episode:51,playbackUrl:'https://media.invalid/fixture.mp4'};
+  if(path==='/api/dramas/'+id)return {id,demo:false,playbackAvailable:true,episodes:[{number:1,playbackAvailable:true},{number:2,playbackAvailable:false},{number:51,playbackAvailable:true},{number:100,playbackAvailable:false}]};
+  if(path==='/api/dramas/'+id+'/episodes/1')return {id,demo:false,episode:1,playbackUrl:'https://media.invalid/fixture.mp4',source:'authorized-public-catalog',protected:false};
   throw Error('Unexpected '+path);
  };
  vm.runInNewContext(source,{document,localStorage,api,URL});
  await tick();
  assert.match(els.get('#grid').children[0].children[2].textContent,/SDK/);
- const select=()=>els.get('#grid').children[0].children.at(-1).children[2].emit('click');
+ const select=()=>els.get('#grid').children[0].children.at(-1).children[0].emit('click');
  await select();await tick();
  const rows=els.get('#episodes').children;
  assert.equal(rows[0].children[1].href,item.officialUrl);
@@ -101,8 +102,8 @@ test('official episode selection routes observed locks to app and only offers ex
  await els.get('#close').emit('click');await tick();
  configured=true;await select();await tick();
  const authorized=els.get('#episodes').children;
- assert.equal(authorized[50].children.length,3);assert.equal(authorized[99].children.length,2);
- await authorized[50].children[2].emit('click');assert.equal(els.get('#player').hidden,false);
+ assert.equal(authorized[0].children.length,3);assert.equal(authorized[0].children[1].textContent,'本站播放');assert.equal(authorized[1].children.length,2);assert.equal(authorized[50].children.length,2);assert.equal(authorized[99].children.length,2);
+ await authorized[0].children[1].emit('click');assert.equal(els.get('#player').hidden,false);
  assert.equal(els.get('#player').src,'https://media.invalid/fixture.mp4');
 });
 
@@ -116,7 +117,7 @@ test('explicit clear source can use client conversion without changing protected
   if(path==='/api/official')return {items:[]};
   if(path==='/api/dramas')return {demo:false,items:[{id:'fixture',title:'Fixture'}]};
   if(path==='/api/dramas/fixture')return {demo:false,id:'fixture',title:'Fixture',playbackAvailable:true,episodes:[{number:1,playbackAvailable:true}]};
-  if(path==='/api/dramas/fixture/episodes/1')return {demo:false,id:'fixture',episode:1,playbackUrl:'https://media.invalid/clear.mp4',source:'authorized-public-catalog',clearTranscodeAllowed:enabled};
+  if(path==='/api/dramas/fixture/episodes/1')return {demo:false,id:'fixture',episode:1,playbackUrl:'https://media.invalid/clear.mp4',source:'authorized-public-catalog',protected:false,clearTranscodeAllowed:enabled};
   throw Error(path);
  };
  const convertClearMedia=async(selection,signal)=>{calls.push(selection);assert.equal(signal.aborted,false);return URL.createObjectURL(new Blob(['fixture']));};

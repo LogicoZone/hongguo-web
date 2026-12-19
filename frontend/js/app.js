@@ -29,13 +29,13 @@ function renderOfficial(list,title){
   const meta=document.createElement('p');meta.textContent=item.genre+(Number.isSafeInteger(item.episodeCount)?' · '+item.episodeCount+' 集（查核時）':'');card.append(meta);
   if(item.sdkCatalog?.episodeCount===item.episodeCount){const hint=document.createElement('span');hint.className='chip';hint.textContent='SDK 已查核 '+item.sdkCatalog.episodeCount+' 集';card.append(hint);}
   const actions=document.createElement('div');actions.className='actions';
-  const link=document.createElement('a');link.className='watch-link';link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='前往紅果觀看 ↗';
+  const link=document.createElement('a');link.className='watch-link';link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='官方播放器 ↗';
   link.addEventListener('click',()=>{const history=store('official_history').filter(x=>x!==item.id);history.unshift(item.id);save('official_history',history.slice(0,30));});
   const favorite=document.createElement('button');
   const update=()=>{favorite.textContent=store('official_favorites').includes(item.id)?'★ 已收藏':'☆ 收藏';};
   update();favorite.addEventListener('click',()=>{const list=store('official_favorites');save('official_favorites',list.includes(item.id)?list.filter(x=>x!==item.id):[...list,item.id]);update();});
-  const episodes=document.createElement('button');episodes.textContent='選集';episodes.addEventListener('click',()=>openOfficial(item));
-  actions.append(link);actions.append(favorite);actions.append(episodes);card.append(actions);grid.append(card);
+  const episodes=document.createElement('button');episodes.textContent='選集／播放';episodes.addEventListener('click',()=>openOfficial(item));
+  actions.append(episodes);actions.append(favorite);actions.append(link);card.append(actions);grid.append(card);
  }
 }
 async function openOfficial(item){
@@ -44,7 +44,7 @@ async function openOfficial(item){
  $('#title').textContent=item.title;$('#description').textContent=item.genre||'';
  const fav=$('#favorite');fav.hidden=true;
  const list=$('#episodes');list.replaceChildren();const video=$('#player');video.hidden=true;
- const note=$('#playback-note');note.textContent='網頁狀態僅供參考；請於官方播放器選集。鎖定集數請使用官方 App。';
+ const note=$('#playback-note');note.textContent='有授權無加密影片來源時可在本站播放；否則請使用官方播放器。鎖定集數請使用官方 App。';
  const total=Number.isSafeInteger(item.episodeCount)?Math.min(2000,item.episodeCount):0;
  const providerButtons=new Map();
  for(let n=1;n<=total;n++){
@@ -56,21 +56,21 @@ async function openOfficial(item){
   link.textContent=state==='locked'?'官方 App ↗':n===1&&state==='open'?'觀看第 1 集 ↗':'至官方播放器選集 ↗';
   if(state!=='locked')link.addEventListener('click',()=>{const history=store('official_history').filter(x=>x!==item.id);save('official_history',[item.id,...history].slice(0,30));});
   row.append(label);row.append(link);list.append(row);
-  if(state==='locked')providerButtons.set(n,row);
+  if(state!=='locked')providerButtons.set(n,row);
  }
  if(item.webAvailability?.checkedOn)note.textContent+=' 網頁查核：'+item.webAvailability.checkedOn+'。';
  if(item.sdkCatalog?.episodeCount===item.episodeCount)note.textContent+=' SDK 劇集目錄查核：'+item.sdkCatalog.checkedOn+'（'+item.sdkCatalog.episodeCount+' 集；非播放授權）。';
  status('');if(!providerButtons.size)return;
  // Only an explicitly configured, independently authorized public catalog can provide an alternate source.
  try{
-  const source=await api('/api/source');if(version!==viewVersion||source.publicPlaybackConfigured!==true)return;
+  const source=await api('/api/source');if(version!==viewVersion)return;if(source.publicPlaybackConfigured!==true){status('目前尚無本站可用的授權無加密影片來源。');return;}
   const d=await api('/api/dramas/'+encodeURIComponent(item.id));if(version!==viewVersion||d.demo!==false||d.id!==item.id||d.playbackAvailable!==true||!Array.isArray(d.episodes))return;
   active=d;
   for(const ep of d.episodes){
    const row=providerButtons.get(ep.number);if(!row||ep.playbackAvailable!==true)continue;
-   const b=document.createElement('button');b.textContent='授權來源播放';b.addEventListener('click',()=>{video.hidden=false;return play(item.id,ep.number);});row.append(b);
+   const b=document.createElement('button');b.textContent='本站播放';b.addEventListener('click',()=>{video.hidden=false;video.scrollIntoView?.({block:'nearest'});return play(item.id,ep.number);});row.insertBefore(b,row.children[1]);
   }
- }catch{ /* The official links remain usable if no authorized alternative exists. */ }
+ }catch{if(version===viewVersion)status('本站影片來源暫時無法使用。');}
 }
 async function loadOfficial(query='',filter=''){
  mode='official';const version=++viewVersion;active=null;resetPlayer();
@@ -80,7 +80,7 @@ async function loadOfficial(query='',filter=''){
   const saved=filter?store('official_'+filter):null;
   const list=saved?saved.map(id=>data.items.find(x=>x.id===id)).filter(Boolean):data.items;
   renderOfficial(list,filter==='favorites'?'官方短劇收藏':filter==='history'?'官方連結開啟紀錄':query?'官方連結搜尋結果':'官方短劇連結');
-  status('精選官方連結（非即時完整目錄）。影片、登入與解鎖由紅果官方處理。');
+  status('精選短劇連結（非即時完整目錄）。可選集並檢查本站播放來源。');
  }catch(e){if(version===viewVersion)status(e.message);}
 }
 async function load(query=''){
@@ -115,7 +115,7 @@ async function play(id,ep){
  try{
   status('載入影片…');const data=await api(`/api/dramas/${encodeURIComponent(id)}/episodes/${ep}`);
   if(version!==playVersion||active?.id!==id)return;
-  if(!data.playbackUrl||data.id!==id||data.episode!==ep){status('目前沒有授權播放來源');return;}
+  if(!data.playbackUrl||data.id!==id||data.episode!==ep||(data.demo!==true&&(data.source!=='authorized-public-catalog'||data.protected!==false))){status('目前沒有授權播放來源');return;}
   const media=new URL(data.playbackUrl);if(media.protocol!=='https:')throw Error('不支援的影片來源');
   const video=$('#player');playingSelection={id,ep,demo:data.demo,src:media.href,source:data.source,playbackUrl:media.href,clearTranscodeAllowed:data.clearTranscodeAllowed===true&&data.source==='authorized-public-catalog'};$('#compatibility').hidden=!playingSelection.clearTranscodeAllowed;video.src=media.href;video.load();
   try{await video.play();}catch(e){if(version===playVersion)status(e.name==='NotAllowedError'?'請按影片播放鍵開始播放':'影片尚未能播放，請重試。');}
