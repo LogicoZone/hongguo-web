@@ -6,6 +6,7 @@ on:
       - 'worker/src/wasm-preview.js'
       - 'worker/scripts/build-wasm-preview.sh'
       - 'worker/wrangler.jsonc'
+      - 'wrangler.jsonc'
       - '.github/workflows/hosted-wasm-bundle.yml'
   workflow_dispatch:
 permissions:
@@ -24,7 +25,5 @@ jobs:
         with:
           node-version: '22'
       - name: Validate exact Worker bundle without credentials
-        working-directory: worker
         run: |
-          npm install --no-audit --no-fund
-          npx wrangler deploy --dry-run --outdir dist
+          npx --yes wrangler@4.176.0 deploy --dry-run --outdir worker/dist
