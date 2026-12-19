@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Client media compatibility lab</title><link rel="stylesheet" href="css/style.css"></head>
+<body><header><div class="brand">Client media compatibility lab</div><nav><a class="watch-link" href="./">Back to Hongguo Web</a></nav></header>
+<main><h1>Browser-first playback</h1><p>Two original, unencrypted three-second test clips. No video is uploaded or processed by the server.</p>
+<section class="card"><h2>1. Native playback</h2><button id="native">Test H.264 and HEVC</button><p id="native-result" role="status">Not tested</p></section>
+<section class="card"><h2>2. Client-side conversion</h2><p>Convert the HEVC fixture to H.264/AAC with FFmpeg.wasm in this browser. The first run downloads about 32 MB of software from the upstream CDN.</p><button id="convert">Load FFmpeg.wasm and convert</button><p id="conversion" role="status">Not tested</p><pre id="metrics" style="white-space:pre-wrap"></pre></section>
+<video id="lab-player" controls playsinline muted preload="metadata"></video>
+<p class="note">The lab uses only generated fixtures. It does not resolve, decrypt, or access third-party video streams.</p></main>
+<script type="module" src="js/client-media-lab.js"></script></body></html>

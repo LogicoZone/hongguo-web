@@ -8,5 +8,5 @@
 <body>
   <header><div class="brand">🍿 Hongguo Web <small>API PoC</small></div><nav><button id="home">官方短劇</button><button id="catalog">資料目錄</button><button id="favorites">收藏</button><button id="history">紀錄</button></nav></header>
   <main><section class="hero"><h1>短劇瀏覽測試站</h1><p>查找官方短劇並前往紅果觀看；資料目錄提供獨立的 API 與影片播放測試。</p><form id="searchForm"><input id="query" placeholder="搜尋短劇" aria-label="搜尋"/><button type="submit">搜尋</button></form><p id="status" role="status"></p></section><section><h2 id="heading">官方短劇連結</h2><div class="grid" id="grid"></div></section><section id="detail" hidden><button id="close">← 返回</button><h2 id="title"></h2><p id="description"></p><button id="favorite">☆ 收藏</button><h3>選集</h3><div id="episodes"></div><video id="player" controls playsinline preload="metadata"></video><p class="note" id="playback-note">影片素材為公開測試影片，不代表紅果短劇已可播放。</p></section></main>
-  <footer>Proof of concept · No unauthorised streams or DRM bypass</footer><script type="module" src="js/app.js"></script>
+  <footer><a class="watch-link" href="client-media-lab.html">Client playback lab</a> · Proof of concept · No unauthorised streams or DRM bypass</footer><script type="module" src="js/app.js"></script>
 </body></html>

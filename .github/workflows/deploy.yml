@@ -25,8 +25,8 @@ jobs:
           from pathlib import Path
           version = os.environ["GITHUB_SHA"]
           root = Path("frontend")
-          html = root / "index.html"
-          html.write_text(re.sub(r'((?:src|href)="(?:js|css)/[^"?#]+)(")', lambda m: m[1] + "?v=" + version + m[2], html.read_text()))
+          for html in root.glob("*.html"):
+              html.write_text(re.sub(r'((?:src|href)="(?:js|css)/[^"?#]+)(")', lambda m: m[1] + "?v=" + version + m[2], html.read_text()))
           for file in (root / "js").glob("*.js"):
               file.write_text(re.sub(r"(from\s+['\"]\./[^'\"]+?\.js)(['\"])", lambda m: m[1] + "?v=" + version + m[2], file.read_text()))
           PY
